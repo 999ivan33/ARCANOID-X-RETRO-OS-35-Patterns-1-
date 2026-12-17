@@ -1,0 +1,3741 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ARCANOID-X — RETRO OS</title>
+    <!-- Пиксельный шрифт с поддержкой кириллицы -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --bg-color: #121218;
+            --cabinet-color: #242432;
+            --screen-bg: #1a1c2c;
+            --primary-neon: #f4b41b;
+            --secondary-neon: #38b764;
+            --accent-red: #b13e53;
+            --text-light: #f4f4f4;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-light);
+            font-family: 'Press Start 2P', monospace;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+            background-image: radial-gradient(circle at 50% 50%, #1f1f2e 0%, #0d0d12 100%);
+        }
+
+        /* ЭЛТ-фильтр */
+        .crt-overlay {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%,
+                rgba(0, 0, 0, 0.24) 50%
+            ), linear-gradient(
+                90deg,
+                rgba(255, 0, 0, 0.03),
+                rgba(0, 255, 0, 0.01),
+                rgba(0, 0, 255, 0.03)
+            );
+            background-size: 100% 4px, 6px 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        /* Корпус игровой консоли */
+        .console-frame {
+            background-color: var(--cabinet-color);
+            border-radius: 24px;
+            padding: 16px;
+            box-shadow: 0 12px 0 #151722, 0 20px 30px rgba(0, 0, 0, 0.7);
+            width: 95vw;
+            max-width: 680px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            position: relative;
+        }
+
+        /* Панель статистики */
+        .hud-panel {
+            background-color: var(--screen-bg);
+            border: 4px solid #000;
+            border-radius: 12px;
+            padding: 12px 14px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            text-align: center;
+            box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.8);
+        }
+
+        .hud-item {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .hud-label {
+            font-size: 9px;
+            color: #94b0c2;
+            letter-spacing: 0.5px;
+        }
+
+        .hud-value {
+            font-size: 14px;
+            color: var(--primary-neon);
+            text-shadow: 2px 2px 0 #000;
+        }
+
+        /* Объединённое окно телеметрии (HP, Модуль, Предохранитель, Крио) */
+        .telemetry-box {
+            background-color: #121218;
+            border: 3px solid #333c57;
+            border-radius: 10px;
+            padding: 9px 11px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            font-size: 9px;
+        }
+
+        .telemetry-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .telemetry-row + .telemetry-row {
+            border-top: 1px dashed #262c40;
+            padding-top: 6px;
+        }
+
+        /* Ретро-кнопки */
+        .retro-btn {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 10px;
+            padding: 11px 8px;
+            background-color: #333c57;
+            color: var(--text-light);
+            border: 3px solid #000;
+            border-radius: 8px;
+            box-shadow: 0 4px 0 #1a1c2c;
+            cursor: pointer;
+            text-shadow: 1px 1px 0 #000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            outline: none;
+        }
+
+        .retro-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 #000;
+        }
+
+        .retro-btn.active {
+            background-color: var(--primary-neon);
+            color: #1a1c2c;
+            box-shadow: 0 4px 0 #b13e53;
+            text-shadow: none;
+        }
+
+        .retro-btn.action-btn {
+            background-color: var(--accent-red);
+            box-shadow: 0 4px 0 #5d275d;
+        }
+
+        .retro-btn.speed-btn {
+            background-color: #257179;
+            box-shadow: 0 4px 0 #144045;
+        }
+
+        .retro-btn.speed-btn.active {
+            background-color: var(--secondary-neon);
+            color: #121218;
+            box-shadow: 0 4px 0 #008751;
+            text-shadow: none;
+        }
+
+        /* Игровое поле */
+        .board-wrapper {
+            background-color: #0d0e15;
+            border: 6px solid #000;
+            border-radius: 16px;
+            padding: 6px;
+            aspect-ratio: 7 / 8;
+            width: 100%;
+            max-width: 520px;
+            margin: 0 auto;
+            box-shadow: inset 0 8px 16px rgba(0, 0, 0, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 8px;
+            cursor: crosshair;
+        }
+
+        /* Модальное окно конца игры */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(10, 10, 15, 0.88);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 40;
+            padding: 20px;
+        }
+
+        .modal-overlay.show {
+            display: flex;
+        }
+
+        .modal-box {
+            background-color: var(--screen-bg);
+            border: 6px solid var(--primary-neon);
+            border-radius: 16px;
+            padding: 24px;
+            max-width: 440px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 10px 0 #000, 0 0 30px rgba(244, 180, 27, 0.4);
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        /* Ландшафтный режим для планшетов и десктопа */
+        @media (min-width: 768px) and (orientation: landscape) {
+            .console-frame {
+                max-width: 880px;
+                flex-direction: row;
+                align-items: stretch;
+                padding: 20px;
+            }
+            .sidebar-controls {
+                width: 320px;
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                gap: 10px;
+            }
+            .hud-panel {
+                grid-template-columns: 1fr;
+                text-align: left;
+                padding: 14px 16px;
+            }
+            .hud-item {
+                flex-direction: row;
+                justify-content: space-between;
+                align-items: center;
+                border-bottom: 2px dashed #333c57;
+                padding-bottom: 8px;
+            }
+            .hud-item:last-child {
+                border-bottom: none;
+                padding-bottom: 0;
+            }
+            .board-wrapper {
+                max-width: 460px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="crt-overlay"></div>
+
+    <div class="console-frame">
+        <!-- Панель управления и телеметрии -->
+        <div class="sidebar-controls flex flex-col gap-2.5">
+            <div class="text-center py-1">
+                <h1 class="text-base sm:text-xl text-[#f4b41b] tracking-wider" style="text-shadow: 3px 3px 0 #000;">
+                    ARCANOID-X
+                </h1>
+                <p class="text-[9px] text-[#94b0c2] mt-1">OCTA-CORE • RETRO OS</p>
+            </div>
+
+            <!-- Статистика (HUD) -->
+            <div class="hud-panel">
+                <div class="hud-item">
+                    <span class="hud-label">ВОЛНА</span>
+                    <span class="hud-value" id="hud-wave">1</span>
+                </div>
+                <div class="hud-item">
+                    <span class="hud-label">ШАРЫ</span>
+                    <span class="hud-value" id="hud-balls">x1</span>
+                </div>
+                <div class="hud-item">
+                    <span class="hud-label">РЕКОРД</span>
+                    <span class="hud-value" id="hud-best">1</span>
+                </div>
+            </div>
+
+            <!-- Объединённое окно телеметрии: Общее HP, Модуль, Предохранитель и Крио-стазис -->
+            <div class="telemetry-box" id="telemetry-box">
+                <div class="telemetry-row">
+                    <span class="text-[#566c86]">ОБЩЕЕ HP:</span>
+                    <span class="text-[#f4b41b]" id="hud-total-hp">0</span>
+                </div>
+                <div class="telemetry-row">
+                    <span class="text-[#566c86]">МОДУЛЬ:</span>
+                    <span class="text-[#94b0c2]" id="hud-buff">СТАНДАРТ</span>
+                </div>
+                <div class="telemetry-row">
+                    <span class="text-[#566c86]">ПРЕДОХРАНИТЕЛЬ:</span>
+                    <span class="text-[#566c86]" id="hud-fuse">0</span>
+                </div>
+                <div class="telemetry-row hidden" id="freeze-row">
+                    <span class="text-[#73eff7]">КРИО-СТАЗИС:</span>
+                    <span class="text-[#ffffff]" id="hud-freeze">15С</span>
+                </div>
+            </div>
+
+            <!-- Кнопки управления -->
+            <div class="grid grid-cols-3 gap-2 mt-auto">
+                <button class="retro-btn action-btn" id="btn-restart">ЗАНОВО</button>
+                <button class="retro-btn speed-btn" id="btn-speed">СКОР: x1</button>
+                <button class="retro-btn" id="btn-sound">ЗВУК: ВКЛ</button>
+            </div>
+
+            <div class="text-[9px] text-center text-[#566c86] leading-relaxed hidden sm:block">
+                ТЯНИТЕ ПАЛЕЦ / МЫШЬ ДЛЯ ПРИЦЕЛА И ОТПУСТИТЕ ДЛЯ ЗАЛПА
+            </div>
+        </div>
+
+        <!-- Игровое поле -->
+        <div class="board-wrapper" id="board-touch-area">
+            <canvas id="game-canvas"></canvas>
+        </div>
+    </div>
+
+    <!-- Модальное окно конца игры -->
+    <div class="modal-overlay" id="gameover-modal">
+        <div class="modal-box">
+            <div class="text-xl sm:text-2xl text-[#b13e53]" style="text-shadow: 3px 3px 0 #000;">
+                СИСТЕМА ПЕРЕГРУЖЕНА
+            </div>
+            <p class="text-xs text-[#94b0c2] leading-loose" id="gameover-reason">
+                БЛОКИ ДОСТИГЛИ НИЖНЕЙ ГРАНИЦЫ
+            </p>
+            <div class="bg-[#121218] p-4 rounded-lg border-2 border-[#333c57] flex flex-col gap-3 text-xs">
+                <div class="flex justify-between">
+                    <span class="text-[#94b0c2]">ПРОЙДЕНО ВОЛН:</span>
+                    <span class="text-[#f4b41b]" id="end-wave">1</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-[#94b0c2]">СОБРАНО ШАРОВ:</span>
+                    <span class="text-[#38b764]" id="end-balls">1</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-[#94b0c2]">ЛУЧШАЯ ВОЛНА:</span>
+                    <span class="text-[#f4b41b]" id="end-best">1</span>
+                </div>
+            </div>
+            <div class="flex justify-center mt-2">
+                <button class="retro-btn active w-full" id="btn-modal-restart">ИГРАТЬ СНОВА ↻</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * =========================================================================
+         * 0. СИСТЕМА ФОРМАТИРОВАНИЯ ЧИСЕЛ (K, M, B, T, aa..an, ∞)
+         * =========================================================================
+         */
+        const NUMBER_SUFFIXES = [
+            '', 'K', 'M', 'B', 'T',
+            'aa', 'ab', 'ac', 'ad', 'ae', 'af', 'ag',
+            'ah', 'ai', 'aj', 'ak', 'al', 'am', 'an'
+        ];
+
+        function formatNumber(val) {
+            if (!Number.isFinite(val) || val >= 1e57) {
+                return '∞';
+            }
+            const num = Math.max(0, Math.ceil(val));
+            if (num <= 999) {
+                return String(num);
+            }
+            const tier = Math.floor(Math.log10(num) / 3);
+            if (tier >= NUMBER_SUFFIXES.length) {
+                return '∞';
+            }
+            const suffix = NUMBER_SUFFIXES[tier];
+            const scale = Math.pow(10, tier * 3);
+            const scaled = num / scale;
+
+            if (scaled >= 100) {
+                return Math.floor(scaled) + suffix;
+            }
+            if (scaled >= 10) {
+                const s = (Math.floor(scaled * 10) / 10).toString();
+                return (s.endsWith('.0') ? s.slice(0, -2) : s) + suffix;
+            }
+            const s = (Math.floor(scaled * 100) / 100).toString();
+            return (s.endsWith('.0') ? s.slice(0, -2) : s) + suffix;
+        }
+
+        /**
+         * =========================================================================
+         * 1. ПАЛИТРА ИЗ 200 УНИКАЛЬНЫХ ЦВЕТОВ ДЛЯ БЛОКОВ
+         * =========================================================================
+         */
+        const BASE_PALETTE_50 = [
+            { bg: '#3b5dc9', shadow: '#29366f', text: '#ffffff' },
+            { bg: '#41a6f6', shadow: '#257179', text: '#ffffff' },
+            { bg: '#29adff', shadow: '#1d4ed8', text: '#ffffff' },
+            { bg: '#00e436', shadow: '#008751', text: '#121218' },
+            { bg: '#38b764', shadow: '#257179', text: '#ffffff' },
+            { bg: '#a7f070', shadow: '#38b764', text: '#121218' },
+            { bg: '#f4b41b', shadow: '#b13e53', text: '#121218' },
+            { bg: '#ffa300', shadow: '#ab5236', text: '#121218' },
+            { bg: '#ff77a8', shadow: '#7e2553', text: '#121218' },
+            { bg: '#ff004d', shadow: '#7e2553', text: '#ffffff' },
+            { bg: '#b13e53', shadow: '#5d275d', text: '#ffffff' },
+            { bg: '#83769c', shadow: '#493c6b', text: '#ffffff' },
+            { bg: '#7e2553', shadow: '#42112b', text: '#ffffff' },
+            { bg: '#5d275d', shadow: '#2d112d', text: '#ffffff' },
+            { bg: '#008751', shadow: '#004d2e', text: '#ffffff' },
+            { bg: '#257179', shadow: '#144045', text: '#ffffff' },
+            { bg: '#ef7d57', shadow: '#b13e53', text: '#121218' },
+            { bg: '#ffcd75', shadow: '#ef7d57', text: '#121218' },
+            { bg: '#73eff7', shadow: '#41a6f6', text: '#121218' },
+            { bg: '#94b0c2', shadow: '#566c86', text: '#121218' },
+            { bg: '#566c86', shadow: '#333c57', text: '#ffffff' },
+            { bg: '#e6194b', shadow: '#800020', text: '#ffffff' },
+            { bg: '#3cb44b', shadow: '#1e5c26', text: '#ffffff' },
+            { bg: '#ffe119', shadow: '#998500', text: '#121218' },
+            { bg: '#4363d8', shadow: '#213375', text: '#ffffff' },
+            { bg: '#f58231', shadow: '#8c4311', text: '#121218' },
+            { bg: '#911eb4', shadow: '#4b0d5e', text: '#ffffff' },
+            { bg: '#42d4f4', shadow: '#1b768a', text: '#121218' },
+            { bg: '#f032e6', shadow: '#85127f', text: '#ffffff' },
+            { bg: '#bfef45', shadow: '#658516', text: '#121218' },
+            { bg: '#fabed4', shadow: '#9c5c73', text: '#121218' },
+            { bg: '#469990', shadow: '#214d48', text: '#ffffff' },
+            { bg: '#dcbeff', shadow: '#78599c', text: '#121218' },
+            { bg: '#9a6324', shadow: '#4f310f', text: '#ffffff' },
+            { bg: '#fffac8', shadow: '#9c9662', text: '#121218' },
+            { bg: '#800000', shadow: '#400000', text: '#ffffff' },
+            { bg: '#aaffc3', shadow: '#4ea167', text: '#121218' },
+            { bg: '#808000', shadow: '#404000', text: '#ffffff' },
+            { bg: '#ffd8b1', shadow: '#9c754e', text: '#121218' },
+            { bg: '#000075', shadow: '#000038', text: '#ffffff' },
+            { bg: '#ff595e', shadow: '#992428', text: '#ffffff' },
+            { bg: '#ffca3a', shadow: '#9c750b', text: '#121218' },
+            { bg: '#8ac926', shadow: '#486e0c', text: '#121218' },
+            { bg: '#1982c4', shadow: '#0c466b', text: '#ffffff' },
+            { bg: '#6a4c93', shadow: '#372452', text: '#ffffff' },
+            { bg: '#ff9f1c', shadow: '#995903', text: '#121218' },
+            { bg: '#2ec4b6', shadow: '#13665e', text: '#121218' },
+            { bg: '#e71d36', shadow: '#800918', text: '#ffffff' },
+            { bg: '#c77dff', shadow: '#6b2d9c', text: '#121218' },
+            { bg: '#e0fbfc', shadow: '#79999b', text: '#121218' }
+        ];
+
+        function build200Palette() {
+            const palette = [...BASE_PALETTE_50];
+            for (let i = 50; i < 200; i++) {
+                const hue = Math.round(((i - 50) * 137.508) % 360);
+                const sat = 72 + ((i * 7) % 23);
+                const light = 46 + ((i * 11) % 24);
+                const shadowLight = Math.max(18, light - 24);
+                const textColor = light > 57 ? '#121218' : '#ffffff';
+                palette.push({
+                    bg: `hsl(${hue}, ${sat}%, ${light}%)`,
+                    shadow: `hsl(${hue}, ${sat}%, ${shadowLight}%)`,
+                    text: textColor
+                });
+            }
+            return palette;
+        }
+
+        const BLOCK_PALETTE_200 = build200Palette();
+
+        function getColorForHP(hp) {
+            const safeHp = Math.max(1, Math.ceil(hp));
+            const idx = (safeHp - 1) % BLOCK_PALETTE_200.length;
+            return BLOCK_PALETTE_200[idx];
+        }
+
+        /**
+         * =========================================================================
+         * 2. ГЛОБАЛЬНОЕ СОСТОЯНИЕ И ПАРАМЕТРЫ ПОЛЯ
+         * =========================================================================
+         */
+        const COLS = 7;
+        const ROWS = 8;
+
+        let wave = 1;
+        let bestWave = parseInt(localStorage.getItem('arcanoid_x_best_wave') || '1', 10);
+        let ballCount = 1;
+        let soundEnabled = true;
+        let speedMultiplier = 1;
+        let volleyElapsed = 0;
+
+        let safetyFuseCount = 0;
+        let freezeTimer = 0;
+
+        let activeAbility = {
+            type: null,
+            timer: 0,
+            oneShotReady: false
+        };
+
+        let blocks = [];
+        let bonuses = [];
+        let activeBalls = [];
+        let slimeWaveBursts = [];
+        let destructionQueue = [];
+        let pendingPatternRows = [];
+        let gameState = 'AIMING'; // 'AIMING' | 'SHOOTING' | 'FUSE_SAVING' | 'POST_VOLLEY_DETONATION' | 'GAMEOVER'
+
+        let launchX = COLS / 2;
+        const launchY = ROWS - 0.35;
+        let nextLaunchX = null;
+        let returnedCount = 0;
+
+        let ballsToSpawn = 0;
+        let spawnTimer = 0;
+        let shootDirX = 0;
+        let shootDirY = -1;
+
+        let isDragging = false;
+        let aimAngle = -Math.PI / 2;
+        let isValidAim = false;
+
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        let cellW = 0;
+        let cellH = 0;
+        let ballRadius = 0;
+
+        /**
+         * =========================================================================
+         * 3. 8-БИТНЫЙ ЗВУКОВОЙ СИНТЕЗАТОР (WEB AUDIO API)
+         * =========================================================================
+         */
+        let audioCtx = null;
+        let noiseBuffer = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && !noiseBuffer) {
+                const sampleRate = audioCtx.sampleRate;
+                const length = Math.floor(sampleRate * 0.6);
+                noiseBuffer = audioCtx.createBuffer(1, length, sampleRate);
+                const data = noiseBuffer.getChannelData(0);
+                let lastSample = 0;
+                const holdStep = Math.max(2, Math.floor(sampleRate / 6500));
+                for (let i = 0; i < length; i++) {
+                    if (i % holdStep === 0) {
+                        lastSample = Math.random() * 2 - 1;
+                    }
+                    data[i] = lastSample;
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+        }
+
+        ['pointerdown', 'touchstart', 'keydown'].forEach(evt => {
+            window.addEventListener(evt, initAudio, { once: true, passive: true });
+        });
+
+        function playTone(freq, type = 'square', duration = 0.05, vol = 0.07) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function playHitSound(hpRemaining) {
+            const pitch = 240 + Math.min((Math.ceil(hpRemaining) % 20) * 22, 480);
+            playTone(pitch, 'square', 0.04, 0.06);
+        }
+
+        function playArmorClangSound() {
+            playTone(170, 'triangle', 0.045, 0.08);
+            setTimeout(() => playTone(620, 'square', 0.03, 0.05), 18);
+        }
+
+        function playResonatorSound() {
+            playTone(540, 'triangle', 0.05, 0.09);
+            setTimeout(() => playTone(810, 'sine', 0.06, 0.08), 22);
+        }
+
+        function playSlimeAbsorbSound(count) {
+            const freq = Math.min(880, 260 + (count % 25) * 24);
+            playTone(freq, 'sine', 0.06, 0.09);
+            setTimeout(() => playTone(freq * 1.35, 'triangle', 0.05, 0.07), 25);
+        }
+
+        function playSlimeBurstSound() {
+            const notes = [330, 440, 554.37, 659.25, 880, 1174.66];
+            notes.forEach((f, idx) => {
+                setTimeout(() => playTone(f, 'square', 0.08, 0.09), idx * 32);
+            });
+        }
+
+        function playTurboLaunchSound() {
+            playTone(320, 'sawtooth', 0.05, 0.09);
+            setTimeout(() => playTone(960, 'square', 0.08, 0.10), 25);
+        }
+
+        function playTntHitSound() {
+            playTone(760, 'square', 0.045, 0.09);
+            setTimeout(() => playTone(380, 'square', 0.055, 0.09), 30);
+        }
+
+        function playTntDetonationTickSound(flashIndex) {
+            if (!soundEnabled) return;
+            const baseFreq = 420 + flashIndex * 145;
+            playTone(baseFreq, 'square', 0.065, 0.10);
+            setTimeout(() => playTone(baseFreq * 1.25, 'square', 0.045, 0.07), 35);
+        }
+
+        function playAntiHitSound() {
+            playTone(145, 'sawtooth', 0.08, 0.09);
+            setTimeout(() => playTone(95, 'sawtooth', 0.1, 0.09), 45);
+        }
+
+        function playExplosionSound() {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!audioCtx || !noiseBuffer) return;
+
+                const now = audioCtx.currentTime;
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = noiseBuffer;
+
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(1900, now);
+                filter.frequency.exponentialRampToValueAtTime(140, now + 0.42);
+
+                const noiseGain = audioCtx.createGain();
+                noiseGain.gain.setValueAtTime(0.24, now);
+                noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+
+                noise.connect(filter);
+                filter.connect(noiseGain);
+                noiseGain.connect(audioCtx.destination);
+                noise.start(now);
+                noise.stop(now + 0.45);
+
+                const subOsc = audioCtx.createOscillator();
+                subOsc.type = 'square';
+                subOsc.frequency.setValueAtTime(190, now);
+                subOsc.frequency.exponentialRampToValueAtTime(34, now + 0.36);
+
+                const subGain = audioCtx.createGain();
+                subGain.gain.setValueAtTime(0.18, now);
+                subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+                subOsc.connect(subGain);
+                subGain.connect(audioCtx.destination);
+                subOsc.start(now);
+                subOsc.stop(now + 0.39);
+            } catch (e) {}
+        }
+
+        function playRocketSound() {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(980, now);
+                osc.frequency.exponentialRampToValueAtTime(160, now + 0.16);
+                gain.gain.setValueAtTime(0.11, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.18);
+            } catch (e) {}
+        }
+
+        function playBonusSound() {
+            playTone(587.33, 'square', 0.06, 0.08);
+            setTimeout(() => playTone(880, 'square', 0.08, 0.08), 45);
+        }
+
+        function playPowerupSound() {
+            playTone(440, 'square', 0.06, 0.09);
+            setTimeout(() => playTone(659.25, 'square', 0.06, 0.09), 50);
+            setTimeout(() => playTone(987.77, 'square', 0.09, 0.09), 100);
+        }
+
+        function playFuseTriggerSound() {
+            const chords = [330, 440, 554.37, 659.25, 880];
+            chords.forEach((freq, i) => {
+                setTimeout(() => playTone(freq, 'sawtooth', 0.14, 0.11), i * 55);
+            });
+        }
+
+        function playTeleportSound() {
+            playTone(980, 'sine', 0.05, 0.09);
+            setTimeout(() => playTone(1320, 'sine', 0.07, 0.09), 30);
+        }
+
+        function playIceSound() {
+            playTone(1100, 'triangle', 0.08, 0.09);
+            setTimeout(() => playTone(1480, 'triangle', 0.12, 0.09), 60);
+        }
+
+        function playCrateSound() {
+            playTone(523.25, 'square', 0.06, 0.09);
+            setTimeout(() => playTone(659.25, 'square', 0.06, 0.09), 50);
+            setTimeout(() => playTone(783.99, 'square', 0.06, 0.09), 100);
+            setTimeout(() => playTone(1046.5, 'square', 0.10, 0.10), 150);
+        }
+
+        function playGameOverSound() {
+            const notes = [330, 293.66, 261.63, 196.00];
+            notes.forEach((f, idx) => {
+                setTimeout(() => playTone(f, 'sawtooth', 0.14, 0.09), idx * 120);
+            });
+        }
+
+        /**
+         * =========================================================================
+         * 4. СПОСОБНОСТИ И НАКОПИТЕЛЬНЫЙ ПРЕДОХРАНИТЕЛЬ
+         * =========================================================================
+         */
+        const ABILITY_META = {
+            POWER_2X: { label: '2X УРОН', color: '#ff9f1c', border: '#f58231', duration: 28, rank: 2 },
+            POWER_4X: { label: '4X УРОН', color: '#ff9f1c', border: '#f58231', duration: 22, rank: 4 },
+            POWER_6X: { label: '6X УРОН', color: '#ff9f1c', border: '#f58231', duration: 18, rank: 6 },
+            POWER_8X: { label: '8X УРОН', color: '#ff9f1c', border: '#f58231', duration: 14, rank: 8 },
+            MAGNET:   { label: 'МАГНИТ',  color: '#c77dff', border: '#911eb4', duration: 18, rank: 0 },
+            PIERCE:   { label: 'ПРОБИВ',  color: '#00e436', border: '#008751', duration: 18, rank: 0 },
+            TELEPORT: { label: 'ТЕЛЕПОРТ (1X)', color: '#42d4f4', border: '#29adff', duration: 0, rank: 0 },
+            LOOP:     { label: 'ПЕТЛЯ',   color: '#f032e6', border: '#85127f', duration: 22, rank: 0 },
+            QUANTUM:  { label: 'КВАНТ',   color: '#7366ff', border: '#3b5dc9', duration: 22, rank: 0 },
+            SHIELD:   { label: 'ЩИТ',     color: '#e0e6ed', border: '#94b0c2', duration: 22, rank: 0 },
+            PICKAXE:  { label: 'КИРКА',   color: '#adb5bd', border: '#6c757d', duration: 22, rank: 0 }
+        };
+
+        function activateAbility(type) {
+            if (type === 'FUSE') {
+                safetyFuseCount += 1;
+                playPowerupSound();
+                updateBuffHUD();
+                return;
+            }
+
+            const meta = ABILITY_META[type];
+            if (!meta) return;
+
+            const curMeta = activeAbility.type ? ABILITY_META[activeAbility.type] : null;
+            if (curMeta && curMeta.rank > 0 && meta.rank > 0) {
+                if (meta.rank < curMeta.rank) {
+                    playBonusSound();
+                    return;
+                }
+                if (meta.rank === curMeta.rank) {
+                    activeAbility.timer = Math.max(activeAbility.timer, meta.duration);
+                    playPowerupSound();
+                    updateBuffHUD();
+                    return;
+                }
+            }
+
+            if (type === 'TELEPORT') {
+                activeAbility = { type: 'TELEPORT', timer: 0, oneShotReady: true };
+                activeBalls.forEach(b => {
+                    if (b.state === 'FLYING') b.hasTeleport = true;
+                });
+            } else {
+                activeAbility = { type: type, timer: meta.duration, oneShotReady: false };
+            }
+            playPowerupSound();
+            updateBuffHUD();
+        }
+
+        function clearAbility() {
+            activeAbility = { type: null, timer: 0, oneShotReady: false };
+            updateBuffHUD();
+        }
+
+        function updateBuffHUD() {
+            const hudBuff = document.getElementById('hud-buff');
+            const telemetryBox = document.getElementById('telemetry-box');
+
+            if (!activeAbility.type) {
+                hudBuff.textContent = 'СТАНДАРТ';
+                hudBuff.style.color = '#94b0c2';
+            } else {
+                const meta = ABILITY_META[activeAbility.type];
+                if (activeAbility.type === 'TELEPORT') {
+                    hudBuff.textContent = meta.label;
+                } else {
+                    hudBuff.textContent = `${meta.label} ${Math.ceil(activeAbility.timer)}С`;
+                }
+                hudBuff.style.color = meta.color;
+            }
+
+            const hudFuse = document.getElementById('hud-fuse');
+            if (safetyFuseCount > 0) {
+                hudFuse.textContent = `x${safetyFuseCount} [ФОН]`;
+                hudFuse.style.color = '#ffe119';
+            } else {
+                hudFuse.textContent = '0';
+                hudFuse.style.color = '#566c86';
+            }
+
+            const freezeRow = document.getElementById('freeze-row');
+            const hudFreeze = document.getElementById('hud-freeze');
+            if (freezeTimer > 0) {
+                freezeRow.classList.remove('hidden');
+                hudFreeze.textContent = `${Math.ceil(freezeTimer)}С`;
+            } else {
+                freezeRow.classList.add('hidden');
+            }
+
+            if (freezeTimer > 0) {
+                telemetryBox.style.borderColor = '#41a6f6';
+            } else if (activeAbility.type) {
+                telemetryBox.style.borderColor = ABILITY_META[activeAbility.type].border;
+            } else if (safetyFuseCount > 0) {
+                telemetryBox.style.borderColor = '#ffe119';
+            } else {
+                telemetryBox.style.borderColor = '#333c57';
+            }
+        }
+
+        function getBallColorByAbility(abilityType) {
+            if (!abilityType) return '#ffffff';
+            return ABILITY_META[abilityType] ? ABILITY_META[abilityType].color : '#ffffff';
+        }
+
+        function getActiveBallColor() {
+            return getBallColorByAbility(activeAbility.type);
+        }
+
+        function triggerSafetyFuse(deathSource) {
+            safetyFuseCount = Math.max(0, safetyFuseCount - 1);
+            updateBuffHUD();
+            playFuseTriggerSound();
+
+            if (ballCount <= 0) {
+                ballCount = 1;
+                updateHUD();
+            }
+
+            let seq = 0;
+            for (let r = ROWS - 1; r >= Math.max(0, ROWS - 4); r--) {
+                for (let c = 0; c < COLS; c++) {
+                    enqueueCellDestruction(c, r, seq * 0.045);
+                    seq++;
+                }
+            }
+
+            if (deathSource === 'BOTTOM_LINE') {
+                gameState = 'FUSE_SAVING';
+            }
+        }
+
+        /**
+         * =========================================================================
+         * 5. ХАРАКТЕРИСТИКИ БЛОКОВ, ЯЩИКОВ, РЕЗОНАТОРА И 35 ТЕМАТИЧЕСКИХ УЗОРОВ
+         * =========================================================================
+         */
+        function isArmorBlockType(type) {
+            return type === 'ARMOR_IRON' || type === 'ARMOR_GOLD' || type === 'ARMOR_DIAMOND';
+        }
+
+        function isCrateBlockType(type) {
+            return type === 'CRATE' || type === 'IRON_CRATE' || type === 'GOLD_CRATE' || type === 'DIAMOND_CRATE';
+        }
+
+        function hasArmorResistance(type) {
+            return isArmorBlockType(type) || isCrateBlockType(type);
+        }
+
+        function getBlockResistance(type) {
+            switch (type) {
+                case 'ARMOR_IRON':
+                case 'CRATE':         return 2;
+                case 'ARMOR_GOLD':
+                case 'IRON_CRATE':    return 5;
+                case 'GOLD_CRATE':    return 8;
+                case 'ARMOR_DIAMOND':
+                case 'DIAMOND_CRATE': return 10;
+                default:              return 1;
+            }
+        }
+
+        function getCrateRewardForWave(crateType, currentWave) {
+            const safeWave = Math.max(1, currentWave);
+            switch (crateType) {
+                case 'CRATE':         return Math.max(1, Math.ceil(safeWave * 0.15));
+                case 'IRON_CRATE':    return Math.max(2, Math.ceil(safeWave * 0.30));
+                case 'GOLD_CRATE':    return Math.max(4, Math.ceil(safeWave * 0.75));
+                case 'DIAMOND_CRATE': return Math.max(10, Math.ceil(safeWave * 2.00));
+                default:              return Math.max(1, Math.ceil(safeWave * 0.15));
+            }
+        }
+
+        function triggerResonatorPulse(resBlk, pulseDamage) {
+            resBlk.flashTimer = 0.18;
+            playResonatorSound();
+
+            let changed = false;
+            const damage = Math.max(1, pulseDamage);
+
+            for (let j = blocks.length - 1; j >= 0; j--) {
+                const target = blocks[j];
+                if (target === resBlk || target.whiteFlash) continue;
+
+                const dc = Math.abs(target.col - resBlk.col);
+                const dr = Math.abs(target.row - resBlk.row);
+                if (dc <= 1 && dr <= 1) {
+                    if (target.type === 'TNT') {
+                        onBallHitTnt(target);
+                        continue;
+                    }
+                    if (target.type === 'ROCKET_H' || target.type === 'ROCKET_V') {
+                        triggerExplosiveClusterFrom(target);
+                        changed = true;
+                        continue;
+                    }
+                    if (target.type === 'SLIME') {
+                        if (target.storedBalls && target.storedBalls.length > 0) {
+                            blocks.splice(j, 1);
+                            releaseSlimeStoredBallsInWaves(target);
+                            changed = true;
+                        }
+                        continue;
+                    }
+
+                    target.hp -= damage;
+                    changed = true;
+
+                    if (target.hp <= 0.0001) {
+                        if (isCrateBlockType(target.type)) {
+                            ballCount += target.reward;
+                            playCrateSound();
+                        } else if (target.type === 'ICE') {
+                            freezeTimer = 15.0;
+                            updateBuffHUD();
+                            playIceSound();
+                        }
+                        blocks.splice(j, 1);
+                    }
+                }
+            }
+
+            if (changed) updateHUD();
+        }
+
+        /**
+         * 35 уникальных тематических узоров.
+         * Обозначения блоков:
+         * N=обычный, I=железн.броня, G=золот.броня, D=алмаз.броня,
+         * A=антиблок, a=анти-фантом, F=фантом, M=вампир,
+         * T=TNT, H=ракета гор., V=ракета верт.,
+         * S=слизь, B=турбо, P=телепортатор, R=резонатор,
+         * X=вортекс (портал), C=лёд,
+         * c=ящик, i=железн.ящик, g=золот.ящик, d=алмаз.ящик,
+         * Обозначения бонусов:
+         * +=+1 шар, *=предохранитель, k=кирка, p=пробив, m=магнит,
+         * q=квант, s=щит, l=петля, t=телепорт,
+         * 2=2X, 4=4X, 6=6X, 8=8X, .=пусто.
+         */
+        const PATTERNS_35 = [
+            // 1. Бронеблоки (90% броня + железные ящики + бонус кирки)
+            [
+                'IIIIIII',
+                'I.i.k.I',
+                'IGIGIGI'
+            ],
+            // 2. Фантомный разлом (90% фантомы и антиблоки)
+            [
+                'FFFFFFF',
+                'F.A.a.F',
+                'aF+F+Fa'
+            ],
+            // 3. Турбо-механизм (железная броня, турбо, резонатор/накопитель + бонусы)
+            [
+                'I.B.B.I',
+                'I.R+R.I',
+                'B.I.k.B'
+            ],
+            // 4. Тёмный апокалипсис (антиблоки, анти-фантомы, фантомы и вортексы)
+            [
+                'A.a.X.a',
+                'a.F.s.F',
+                'X.A.a.A'
+            ],
+            // 5. Железная стена (сплошная броня с железным ящиком и киркой)
+            [
+                'IIIII.I',
+                'I.i.i.k',
+                'IIIIIII'
+            ],
+            // 6. Золотая цитадель (золото + кирка + 4X)
+            [
+                'G.G.G.G',
+                '.G.g.G.',
+                'G.k.4.G'
+            ],
+            // 7. Алмазное хранилище (алмазная броня + клад)
+            [
+                'D.I.I.D',
+                'I.d.k.I',
+                'D.G.G.D'
+            ],
+            // 8. Призрачный лабиринт (фантомы + квант)
+            [
+                'F.F.F.F',
+                'a.q.a.F',
+                'F.F.+.F'
+            ],
+            // 9. Слизневое болото (слизь + железные ящики + пробив)
+            [
+                'S.S.S.S',
+                '.S.p.S.',
+                'S.i.+.S'
+            ],
+            // 10. Крио-шторм (лёд + вортексы + телепорт)
+            [
+                'C.C.C.C',
+                '.X.t.X.',
+                'C.+.+.C'
+            ],
+            // 11. Детонатор (TNT + ракеты + щит)
+            [
+                '.T.H.T.',
+                'V.s.V.H',
+                '.T.+.T.'
+            ],
+            // 12. Цепная реакция (двойные TNT и ракеты)
+            [
+                'T.T.H.V',
+                'H.R.+.R',
+                'V.H.T.T'
+            ],
+            // 13. Заводной механизм (резонаторы + турбо + броня)
+            [
+                'I.R.B.I',
+                'B.k.i.B',
+                'I.B.R.I'
+            ],
+            // 14. Вортексная воронка (множество порталов + телепорт + петля)
+            [
+                'X.N.X.N',
+                'N.l.t.N',
+                'X.+.X.N'
+            ],
+            // 15. Кровавый склеп (вампиры + антиблоки + щит)
+            [
+                'M.A.a.M',
+                'N.s.M.N',
+                'M.+.g.M'
+            ],
+            // 16. Вампирский пир (много вампиров + 6X)
+            [
+                'M.M.M.M',
+                'N.6.N.N',
+                'M.N.+.M'
+            ],
+            // 17. Телепортерная сеть (телепортаторы + квантовые бонусы)
+            [
+                'P.P.P.P',
+                '.q.i.t.',
+                'P.+.P.P'
+            ],
+            // 18. Магнитное поле (броня по бокам + магнит + ящики)
+            [
+                'I.c.c.I',
+                'I.m.i.I',
+                'I.+.+.I'
+            ],
+            // 19. Антиматерия (плотные антиблоки + предохранитель + щит)
+            [
+                'A.A.A.A',
+                'a.*.s.a',
+                'A.+.+.A'
+            ],
+            // 20. Ядерный реактор (TNT + резонатор + 8X + броня)
+            [
+                'I.T.R.I',
+                'T.8.+.T',
+                'I.R.T.I'
+            ],
+            // 21. Слизневой коллайдер (слизь + турбо + петля)
+            [
+                'S.B.S.B',
+                'B.l.+.B',
+                'S.B.S.B'
+            ],
+            // 22. Ледяной трон (лёд + алмазная броня + ящики)
+            [
+                'C.D.D.C',
+                'C.g.C.C',
+                'C.+.k.C'
+            ],
+            // 23. Ракетный дождь (сетка ракет + +1 шары)
+            [
+                'H.V.H.V',
+                'V.+.p.H',
+                'H.V.H.V'
+            ],
+            // 24. Спектральный кошмар (анти-фантомы + фантомы + квант)
+            [
+                'a.F.a.F',
+                'F.q.s.a',
+                'a.F.+.F'
+            ],
+            // 25. Железный конвейер (железная броня + турбо + кирка)
+            [
+                'I.I.B.I',
+                'B.k.i.B',
+                'I.B.I.I'
+            ],
+            // 26. Золотая лихорадка (сундуки и ящики + 4X)
+            [
+                'c.i.g.i',
+                'i.4.+.i',
+                'c.g.i.c'
+            ],
+            // 27. Гравитационный коллапс (вортексы + слизь + телепортеры)
+            [
+                'X.S.P.X',
+                'S.t.+.P',
+                'X.P.S.X'
+            ],
+            // 28. Резонансная камера (резонаторы + броня + пробив)
+            [
+                'R.I.R.I',
+                'I.p.g.I',
+                'R.I.R.I'
+            ],
+            // 29. Квантовый мост (квант + телепортеры + фантомы)
+            [
+                'F.P.F.P',
+                'P.q.+.q',
+                'F.P.F.P'
+            ],
+            // 30. Предохранительный бункер (броня + предохранители + ящики)
+            [
+                'I.I.I.I',
+                'I.*.i.*',
+                'I.k.+.I'
+            ],
+            // 31. Тёмная сингулярность (антиблоки + вортексы + вампиры)
+            [
+                'X.A.M.X',
+                'a.s.*.a',
+                'X.M.A.X'
+            ],
+            // 32. Пиро-фестиваль (TNT + ракеты + турбо)
+            [
+                'B.T.B.T',
+                'H.+.2.V',
+                'T.B.T.B'
+            ],
+            // 33. Бронетанковый клин (треугольник брони + железные ящики + кирка)
+            [
+                'IIIIIII',
+                '.IGkGI.',
+                '..i+i..'
+            ],
+            // 34. Кристальная матрица (алмазные/золотые ящики + лёд + 6X)
+            [
+                'C.D.C.D',
+                'D.d.6.g',
+                'C.k.+.C'
+            ],
+            // 35. Абсолютный хаос (все механики вместе + мощные бонусы)
+            [
+                'I.F.S.X',
+                'R.B.8.T',
+                'A.q.+.M'
+            ]
+        ];
+
+        function enqueueSpecialPattern(currentWave) {
+            const pattern = PATTERNS_35[Math.floor(Math.random() * PATTERNS_35.length)];
+            // Кладём строки с конца, чтобы узор строился сверху вниз по одной строке за волну
+            for (let r = pattern.length - 1; r >= 0; r--) {
+                pendingPatternRows.push({
+                    rowStr: pattern[r],
+                    sourceWave: currentWave
+                });
+            }
+        }
+
+        function createEntityFromPatternChar(ch, col, row, currentWave) {
+            const baseHp = currentWave <= 5 ? Math.max(1, Math.ceil(currentWave * 0.7)) : currentWave;
+            const armorHp = Math.max(1, Math.round(baseHp * 0.90));
+            const baseCrateHp = Math.max(1, Math.floor(currentWave * 0.55));
+
+            switch (ch) {
+                case '+': bonuses.push({ col, row, type: 'BALL', collected: false }); return null;
+                case '*': bonuses.push({ col, row, type: 'FUSE', collected: false }); return null;
+                case 'k': bonuses.push({ col, row, type: 'PICKAXE', collected: false }); return null;
+                case 'p': bonuses.push({ col, row, type: 'PIERCE', collected: false }); return null;
+                case 'm': bonuses.push({ col, row, type: 'MAGNET', collected: false }); return null;
+                case 'q': bonuses.push({ col, row, type: 'QUANTUM', collected: false }); return null;
+                case 's': bonuses.push({ col, row, type: 'SHIELD', collected: false }); return null;
+                case 'l': bonuses.push({ col, row, type: 'LOOP', collected: false }); return null;
+                case 't': bonuses.push({ col, row, type: 'TELEPORT', collected: false }); return null;
+                case '2': bonuses.push({ col, row, type: 'POWER_2X', collected: false }); return null;
+                case '4': bonuses.push({ col, row, type: 'POWER_4X', collected: false }); return null;
+                case '6': bonuses.push({ col, row, type: 'POWER_6X', collected: false }); return null;
+                case '8': bonuses.push({ col, row, type: 'POWER_8X', collected: false }); return null;
+
+                case 'N': return { col, row, hp: baseHp, type: 'NORMAL', whiteFlash: false };
+                case 'I': return { col, row, hp: armorHp, type: 'ARMOR_IRON', whiteFlash: false };
+                case 'G': return { col, row, hp: armorHp, type: 'ARMOR_GOLD', whiteFlash: false };
+                case 'D': return { col, row, hp: armorHp, type: 'ARMOR_DIAMOND', whiteFlash: false };
+                case 'A': return { col, row, hp: Math.max(1, Math.round(currentWave * 0.85)), type: 'ANTIBLOCK', whiteFlash: false };
+                case 'a': return { col, row, hp: Math.max(1, Math.round(currentWave * 0.85)), type: 'ANTI_PHANTOM', isGhost: false, whiteFlash: false };
+                case 'T': return { col, row, hp: 1, type: 'TNT', whiteFlash: false, isDetonating: false };
+                case 'H': return { col, row, hp: 1, type: 'ROCKET_H', whiteFlash: false };
+                case 'V': return { col, row, hp: 1, type: 'ROCKET_V', whiteFlash: false };
+                case 'S': return { col, row, hp: 0, type: 'SLIME', storedBalls: [], whiteFlash: false };
+                case 'B': return { col, row, hp: Math.max(1, Math.round(baseHp * 0.95)), type: 'TURBO', whiteFlash: false };
+                case 'R': return { col, row, hp: Math.max(1, Math.round(baseHp * 1.15)), type: 'RESONATOR', flashTimer: 0, whiteFlash: false };
+                case 'P': return { col, row, hp: Math.max(1, Math.round(baseHp * 0.95)), type: 'TELEPORTER', whiteFlash: false };
+                case 'F': return { col, row, hp: Math.max(1, Math.round(currentWave * 0.90)), type: 'PHANTOM', isGhost: false, whiteFlash: false };
+                case 'M': return { col, row, hp: currentWave, type: 'VAMPIRE', vampTimer: 0, whiteFlash: false };
+                case 'X': return { col, row, hp: Math.max(1, Math.round(currentWave * 0.85)), type: 'VORTEX', spinDir: Math.random() < 0.5 ? 1 : -1, whiteFlash: false };
+                case 'C': return { col, row, hp: Math.max(1, Math.floor(currentWave * 0.65)), type: 'ICE', whiteFlash: false };
+                case 'c': return { col, row, hp: baseCrateHp, type: 'CRATE', reward: getCrateRewardForWave('CRATE', currentWave), whiteFlash: false };
+                case 'i': return { col, row, hp: baseCrateHp * 2, type: 'IRON_CRATE', reward: getCrateRewardForWave('IRON_CRATE', currentWave), whiteFlash: false };
+                case 'g': return { col, row, hp: baseCrateHp * 5, type: 'GOLD_CRATE', reward: getCrateRewardForWave('GOLD_CRATE', currentWave), whiteFlash: false };
+                case 'd': return { col, row, hp: baseCrateHp * 25, type: 'DIAMOND_CRATE', reward: getCrateRewardForWave('DIAMOND_CRATE', currentWave), whiteFlash: false };
+                default: return null;
+            }
+        }
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = Math.floor(rect.width * dpr);
+            canvas.height = Math.floor(rect.height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            cellW = rect.width / COLS;
+            cellH = rect.height / ROWS;
+            ballRadius = Math.min(cellW, cellH) * 0.165;
+            draw();
+        }
+
+        function startNewGame() {
+            wave = 1;
+            ballCount = 1;
+            speedMultiplier = 1;
+            volleyElapsed = 0;
+            freezeTimer = 0;
+            safetyFuseCount = 0;
+            clearAbility();
+            updateSpeedButton();
+
+            blocks = [];
+            bonuses = [];
+            activeBalls = [];
+            slimeWaveBursts = [];
+            destructionQueue = [];
+            pendingPatternRows = [];
+            launchX = COLS / 2;
+            nextLaunchX = null;
+            returnedCount = 0;
+            gameState = 'AIMING';
+            isDragging = false;
+            isValidAim = false;
+
+            document.getElementById('gameover-modal').classList.remove('show');
+            spawnNewRow(1);
+            updateHUD();
+            draw();
+        }
+
+        function isCellOccupied(col, row) {
+            return blocks.some(b => b.col === col && b.row === row) ||
+                   bonuses.some(b => !b.collected && b.col === col && b.row === row);
+        }
+
+        // Строго ОДНА строка за волну!
+        function spawnNewRow(currentWave) {
+            const spawnRow = 0;
+
+            // Каждые 25 волн естественно запускаем 1 из 35 тематических узоров
+            if (pendingPatternRows.length === 0 && currentWave > 0 && currentWave % 25 === 0) {
+                enqueueSpecialPattern(currentWave);
+            }
+
+            if (pendingPatternRows.length > 0) {
+                const nextRowObj = pendingPatternRows.shift();
+                const rowStr = nextRowObj.rowStr;
+                let bonusPlaced = false;
+
+                for (let c = 0; c < COLS; c++) {
+                    if (isCellOccupied(c, spawnRow)) continue;
+                    const ch = rowStr[c] || '.';
+                    if (ch === '.') continue;
+                    if ('+*kpmqslt2468'.includes(ch)) bonusPlaced = true;
+                    const blk = createEntityFromPatternChar(ch, c, spawnRow, currentWave);
+                    if (blk) blocks.push(blk);
+                }
+
+                // Гарантируем минимум 1 бонус на строку узора
+                if (!bonusPlaced) {
+                    const free = [];
+                    for (let c = 0; c < COLS; c++) {
+                        if (!isCellOccupied(c, spawnRow)) free.push(c);
+                    }
+                    if (free.length > 0) {
+                        const pick = free[Math.floor(Math.random() * free.length)];
+                        bonuses.push({ col: pick, row: spawnRow, type: 'BALL', collected: false });
+                    }
+                }
+                return;
+            }
+
+            const getFreeCols = () => {
+                const cols = [];
+                for (let c = 0; c < COLS; c++) {
+                    if (!isCellOccupied(c, spawnRow)) cols.push(c);
+                }
+                return cols;
+            };
+
+            let freeCols = getFreeCols();
+            if (freeCols.length === 0) return;
+
+            for (let i = freeCols.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [freeCols[i], freeCols[j]] = [freeCols[j], freeCols[i]];
+            }
+
+            // Гарантированный бонус +1 шар
+            const bonusCol = freeCols.pop();
+            bonuses.push({ col: bonusCol, row: spawnRow, type: 'BALL', collected: false });
+            if (currentWave <= 4 && freeCols.length > 0 && Math.random() < 0.35) {
+                bonuses.push({ col: freeCols.pop(), row: spawnRow, type: 'BALL', collected: false });
+            }
+
+            // Накопительный предохранитель
+            if (freeCols.length > 0 && currentWave >= 2 && Math.random() < 0.075) {
+                bonuses.push({ col: freeCols.pop(), row: spawnRow, type: 'FUSE', collected: false });
+            }
+
+            // Бонусы способностей
+            const abilityChance = currentWave <= 6 ? 0.44 : 0.35;
+            if (freeCols.length > 0 && Math.random() < abilityChance) {
+                const weightedPool = [
+                    'POWER_2X', 'POWER_2X', 'POWER_2X', 'POWER_2X',
+                    'PICKAXE', 'PICKAXE', 'PICKAXE', 'PICKAXE',
+                    'MAGNET', 'MAGNET', 'MAGNET',
+                    'PIERCE', 'PIERCE', 'PIERCE',
+                    'TELEPORT', 'TELEPORT', 'TELEPORT',
+                    'LOOP', 'LOOP', 'LOOP',
+                    'QUANTUM', 'QUANTUM', 'QUANTUM',
+                    'SHIELD', 'SHIELD', 'SHIELD',
+                    'POWER_4X',
+                    'POWER_6X',
+                    'POWER_8X'
+                ];
+                const col = freeCols.pop();
+                const picked = weightedPool[Math.floor(Math.random() * weightedPool.length)];
+                bonuses.push({ col, row: spawnRow, type: picked, collected: false });
+            }
+
+            // Взрывные комбинации: двойной TNT чаще, 2 ракеты редко
+            let comboSpawned = false;
+            if (currentWave >= 2 && freeCols.length >= 2) {
+                const adjacentPairs = [];
+                for (let c = 0; c < COLS - 1; c++) {
+                    if (!isCellOccupied(c, spawnRow) && !isCellOccupied(c + 1, spawnRow)) {
+                        adjacentPairs.push(c);
+                    }
+                }
+                const comboRoll = Math.random();
+                if (comboRoll < 0.048 && adjacentPairs.length > 0) {
+                    const c = adjacentPairs[Math.floor(Math.random() * adjacentPairs.length)];
+                    blocks.push({ col: c, row: spawnRow, hp: 1, type: 'TNT', whiteFlash: false, isDetonating: false });
+                    blocks.push({ col: c + 1, row: spawnRow, hp: 1, type: 'TNT', whiteFlash: false, isDetonating: false });
+                    comboSpawned = true;
+                } else if (comboRoll < 0.072 && adjacentPairs.length > 0) {
+                    const c = adjacentPairs[Math.floor(Math.random() * adjacentPairs.length)];
+                    blocks.push({ col: c, row: spawnRow, hp: 1, type: 'TNT', whiteFlash: false, isDetonating: false });
+                    blocks.push({ col: c + 1, row: spawnRow, hp: 1, type: 'ROCKET_H', whiteFlash: false });
+                    comboSpawned = true;
+                } else if (comboRoll < 0.080 && adjacentPairs.length > 0) {
+                    const c = adjacentPairs[Math.floor(Math.random() * adjacentPairs.length)];
+                    blocks.push({ col: c, row: spawnRow, hp: 1, type: 'ROCKET_H', whiteFlash: false });
+                    blocks.push({ col: c + 1, row: spawnRow, hp: 1, type: 'ROCKET_V', whiteFlash: false });
+                    comboSpawned = true;
+                }
+            }
+
+            freeCols = getFreeCols();
+            for (let i = freeCols.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [freeCols[i], freeCols[j]] = [freeCols[j], freeCols[i]];
+            }
+
+            // Спецблоки, резонатор и ящики (золотой очень редкий, алмазный сверхредкий — строго по одному)
+            if (!comboSpawned && freeCols.length > 0) {
+                const specialRoll = Math.random();
+                const baseCrateHp = Math.max(1, Math.floor(currentWave * 0.55));
+                const baseHp = currentWave <= 5 ? Math.max(1, Math.ceil(currentWave * 0.7)) : currentWave;
+
+                if (specialRoll < 0.13) {
+                    blocks.push({ col: freeCols.pop(), row: spawnRow, hp: 1, type: 'TNT', whiteFlash: false, isDetonating: false });
+                } else if (specialRoll < 0.25) {
+                    const rType = Math.random() < 0.5 ? 'ROCKET_H' : 'ROCKET_V';
+                    blocks.push({ col: freeCols.pop(), row: spawnRow, hp: 1, type: rType, whiteFlash: false });
+                } else if (specialRoll < 0.29 && currentWave >= 2) {
+                    const iceHp = Math.max(1, Math.floor(currentWave * 0.65));
+                    blocks.push({ col: freeCols.pop(), row: spawnRow, hp: iceHp, type: 'ICE', whiteFlash: false });
+                } else if (specialRoll < 0.36 && currentWave >= 3) {
+                    blocks.push({
+                        col: freeCols.pop(),
+                        row: spawnRow,
+                        hp: 0,
+                        type: 'SLIME',
+                        storedBalls: [],
+                        whiteFlash: false
+                    });
+                } else if (specialRoll < 0.42 && currentWave >= 4) {
+                    const turboHp = Math.max(1, Math.round(currentWave * 0.85));
+                    blocks.push({ col: freeCols.pop(), row: spawnRow, hp: turboHp, type: 'TURBO', whiteFlash: false });
+                } else if (specialRoll < 0.48 && currentWave >= 4) {
+                    const resHp = Math.max(1, Math.round(baseHp * 1.15));
+                    blocks.push({ col: freeCols.pop(), row: spawnRow, hp: resHp, type: 'RESONATOR', flashTimer: 0, whiteFlash: false });
+                } else if (specialRoll < 0.57) {
+                    blocks.push({
+                        col: freeCols.pop(),
+                        row: spawnRow,
+                        hp: baseCrateHp,
+                        type: 'CRATE',
+                        reward: getCrateRewardForWave('CRATE', currentWave),
+                        whiteFlash: false
+                    });
+                } else if (specialRoll < 0.595) {
+                    blocks.push({
+                        col: freeCols.pop(),
+                        row: spawnRow,
+                        hp: baseCrateHp * 2,
+                        type: 'IRON_CRATE',
+                        reward: getCrateRewardForWave('IRON_CRATE', currentWave),
+                        whiteFlash: false
+                    });
+                } else if (specialRoll < 0.601 && currentWave >= 4) {
+                    // Золотой ящик — очень редкий (0.6%), строго 1 шт.
+                    blocks.push({
+                        col: freeCols.pop(),
+                        row: spawnRow,
+                        hp: baseCrateHp * 5,
+                        type: 'GOLD_CRATE',
+                        reward: getCrateRewardForWave('GOLD_CRATE', currentWave),
+                        whiteFlash: false
+                    });
+                } else if (specialRoll < 0.603 && currentWave >= 6) {
+                    // Алмазный ящик — сверхредкий (0.2%), строго 1 шт.
+                    blocks.push({
+                        col: freeCols.pop(),
+                        row: spawnRow,
+                        hp: baseCrateHp * 25,
+                        type: 'DIAMOND_CRATE',
+                        reward: getCrateRewardForWave('DIAMOND_CRATE', currentWave),
+                        whiteFlash: false
+                    });
+                }
+            }
+
+            // Вражеские блоки
+            if (freeCols.length > 0 && currentWave >= 6) {
+                const baseWaveHp = currentWave <= 5 ? Math.max(1, Math.ceil(currentWave * 0.7)) : currentWave;
+                const enemyRoll = Math.random();
+
+                if (enemyRoll < 0.14 && currentWave >= 6) {
+                    const tpHp = Math.max(1, Math.round(baseWaveHp * 0.95));
+                    blocks.push({ col: freeCols.pop(), row: spawnRow, hp: tpHp, type: 'TELEPORTER', whiteFlash: false });
+                } else if (enemyRoll < 0.28 && currentWave >= 7) {
+                    const armorHp = Math.max(1, Math.round(baseWaveHp * 0.90));
+                    blocks.push({ col: freeCols.pop(), row: spawnRow, hp: armorHp, type: 'ARMOR_IRON', whiteFlash: false });
+                } else if (enemyRoll < 0.40 && currentWave >= 8) {
+                    const antiHp = Math.max(1, Math.round(currentWave * 0.85));
+                    blocks.push({ col: freeCols.pop(), row: spawnRow, hp: antiHp, type: 'ANTIBLOCK', whiteFlash: false });
+                } else if (enemyRoll < 0.51 && currentWave >= 9) {
+                    const phHp = Math.max(1, Math.round(currentWave * 0.90));
+                    blocks.push({ col: freeCols.pop(), row: spawnRow, hp: phHp, type: 'PHANTOM', isGhost: false, whiteFlash: false });
+                } else if (enemyRoll < 0.61 && currentWave >= 10) {
+                    blocks.push({ col: freeCols.pop(), row: spawnRow, hp: currentWave, type: 'VAMPIRE', vampTimer: 0, whiteFlash: false });
+                } else if (enemyRoll < 0.71 && currentWave >= 11) {
+                    const vortexHp = Math.max(1, Math.round(currentWave * 0.85));
+                    blocks.push({
+                        col: freeCols.pop(),
+                        row: spawnRow,
+                        hp: vortexHp,
+                        type: 'VORTEX',
+                        spinDir: Math.random() < 0.5 ? 1 : -1,
+                        whiteFlash: false
+                    });
+                } else if (enemyRoll < 0.79 && currentWave >= 12) {
+                    const antiHp = Math.max(1, Math.round(currentWave * 0.85));
+                    blocks.push({ col: freeCols.pop(), row: spawnRow, hp: antiHp, type: 'ANTI_PHANTOM', isGhost: false, whiteFlash: false });
+                } else if (enemyRoll < 0.87 && currentWave >= 13) {
+                    const armorHp = Math.max(1, Math.round(baseWaveHp * 0.90));
+                    blocks.push({ col: freeCols.pop(), row: spawnRow, hp: armorHp, type: 'ARMOR_GOLD', whiteFlash: false });
+                } else if (enemyRoll < 0.93 && currentWave >= 16) {
+                    const armorHp = Math.max(1, Math.round(baseWaveHp * 0.90));
+                    blocks.push({ col: freeCols.pop(), row: spawnRow, hp: armorHp, type: 'ARMOR_DIAMOND', whiteFlash: false });
+                }
+            }
+
+            // Обычные блоки
+            const fillChance = currentWave <= 5 ? 0.45 : 0.62;
+            const minBlocks = currentWave <= 4 ? 1 : 2;
+            let blocksCreated = blocks.filter(b => b.row === spawnRow).length;
+
+            while (freeCols.length > 0) {
+                const c = freeCols.pop();
+                if (Math.random() < fillChance || blocksCreated < minBlocks) {
+                    let baseHp = currentWave <= 5 ? Math.max(1, Math.ceil(currentWave * 0.7)) : currentWave;
+                    const isDouble = currentWave >= 7 && Math.random() < 0.20;
+                    const hp = isDouble ? baseHp * 2 : baseHp;
+                    blocks.push({ col: c, row: spawnRow, hp: hp, type: 'NORMAL', whiteFlash: false });
+                    blocksCreated++;
+                }
+            }
+        }
+
+        function advanceWave() {
+            speedMultiplier = 1;
+            updateSpeedButton();
+
+            blocks.forEach(b => {
+                if (b.type === 'PHANTOM' || b.type === 'ANTI_PHANTOM') {
+                    b.isGhost = !b.isGhost;
+                }
+            });
+
+            if (freezeTimer > 0) {
+                gameState = 'AIMING';
+                updateHUD();
+                draw();
+                return;
+            }
+
+            wave++;
+            if (wave > bestWave) {
+                bestWave = wave;
+                localStorage.setItem('arcanoid_x_best_wave', bestWave);
+            }
+
+            for (let i = 0; i < blocks.length; i++) {
+                blocks[i].row += 1;
+            }
+
+            for (let i = bonuses.length - 1; i >= 0; i--) {
+                bonuses[i].row += 1;
+                if (bonuses[i].row >= ROWS - 1 || bonuses[i].collected) {
+                    bonuses.splice(i, 1);
+                }
+            }
+
+            const reachedBottom = blocks.some(b => b.row >= ROWS - 1);
+            if (reachedBottom) {
+                if (safetyFuseCount > 0) {
+                    triggerSafetyFuse('BOTTOM_LINE');
+                    return;
+                }
+                triggerGameOver('БЛОКИ ДОСТИГЛИ НИЖНЕЙ ГРАНИЦЫ');
+                return;
+            }
+
+            spawnNewRow(wave);
+            gameState = 'AIMING';
+            updateHUD();
+            draw();
+        }
+
+        function triggerGameOver(reasonText) {
+            gameState = 'GAMEOVER';
+            document.getElementById('gameover-reason').textContent = reasonText;
+            updateHUD();
+            draw();
+            playGameOverSound();
+            showGameOverModal();
+        }
+
+        function showGameOverModal() {
+            document.getElementById('end-wave').textContent = formatNumber(wave);
+            document.getElementById('end-balls').textContent = formatNumber(ballCount);
+            document.getElementById('end-best').textContent = formatNumber(bestWave);
+            document.getElementById('gameover-modal').classList.add('show');
+        }
+
+        function computeTotalBlocksHP() {
+            let total = 0;
+            for (let i = 0; i < blocks.length; i++) {
+                if (blocks[i].hp > 0) {
+                    total += Math.ceil(blocks[i].hp);
+                }
+            }
+            return total;
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-wave').textContent = formatNumber(wave);
+            document.getElementById('hud-balls').textContent = `x${formatNumber(ballCount)}`;
+            document.getElementById('hud-best').textContent = formatNumber(bestWave);
+            document.getElementById('hud-total-hp').textContent = formatNumber(computeTotalBlocksHP());
+        }
+
+        function updateSpeedButton() {
+            const btn = document.getElementById('btn-speed');
+            btn.textContent = `СКОР: x${speedMultiplier}`;
+            if (speedMultiplier > 1) btn.classList.add('active');
+            else btn.classList.remove('active');
+        }
+
+        /**
+         * =========================================================================
+         * 6. СИСТЕМА КОМБО-ВЗРЫВОВ TNT И РАКЕТ
+         * =========================================================================
+         */
+        function isExplosiveType(type) {
+            return type === 'TNT' || type === 'ROCKET_H' || type === 'ROCKET_V';
+        }
+
+        function getExplosiveCluster(startBlk) {
+            const cluster = [];
+            const visited = new Set();
+            const queue = [startBlk];
+            visited.add(`${startBlk.col},${startBlk.row}`);
+
+            while (queue.length > 0) {
+                const cur = queue.shift();
+                cluster.push(cur);
+
+                for (let i = 0; i < blocks.length; i++) {
+                    const other = blocks[i];
+                    if (other.whiteFlash) continue;
+                    if (!isExplosiveType(other.type)) continue;
+                    const key = `${other.col},${other.row}`;
+                    if (visited.has(key)) continue;
+
+                    const manhattan = Math.abs(other.col - cur.col) + Math.abs(other.row - cur.row);
+                    if (manhattan === 1) {
+                        visited.add(key);
+                        queue.push(other);
+                    }
+                }
+            }
+            return cluster;
+        }
+
+        function onBallHitTnt(tntBlk) {
+            if (tntBlk.whiteFlash) return;
+            playTntHitSound();
+
+            const cluster = getExplosiveCluster(tntBlk);
+            const alreadyDetonating = cluster.some(b => b.type === 'TNT' && b.isDetonating);
+            if (alreadyDetonating) return;
+
+            tntBlk.isDetonating = true;
+            tntBlk.detonationTimer = 0;
+            tntBlk.detonationFlashes = 0;
+            tntBlk.detonationWhite = true;
+            playTntDetonationTickSound(1);
+        }
+
+        function updateDetonatingTnts(dt) {
+            const halfCycle = 0.20;
+            for (let i = blocks.length - 1; i >= 0; i--) {
+                const blk = blocks[i];
+                if (blk.type !== 'TNT' || !blk.isDetonating || blk.whiteFlash) continue;
+
+                blk.detonationTimer += dt;
+                if (blk.detonationTimer >= halfCycle) {
+                    blk.detonationTimer -= halfCycle;
+                    if (blk.detonationWhite) {
+                        blk.detonationWhite = false;
+                        blk.detonationFlashes += 1;
+                        if (blk.detonationFlashes >= 4) {
+                            blk.isDetonating = false;
+                            triggerExplosiveClusterFrom(blk);
+                        }
+                    } else {
+                        blk.detonationWhite = true;
+                        playTntDetonationTickSound(blk.detonationFlashes + 1);
+                    }
+                }
+            }
+        }
+
+        function triggerExplosiveClusterFrom(originBlk, processedCells = new Set()) {
+            const originKey = `${originBlk.col},${originBlk.row}`;
+            if (processedCells.has(originKey)) return;
+
+            const cluster = getExplosiveCluster(originBlk);
+            let tntCount = 0;
+            let rocketHCount = 0;
+            let rocketVCount = 0;
+
+            cluster.forEach(b => {
+                processedCells.add(`${b.col},${b.row}`);
+                b.isDetonating = false;
+                if (b.type === 'TNT') tntCount++;
+                else if (b.type === 'ROCKET_H') rocketHCount++;
+                else if (b.type === 'ROCKET_V') rocketVCount++;
+            });
+
+            const rocketCount = rocketHCount + rocketVCount;
+            const cx = originBlk.col;
+            const cy = originBlk.row;
+
+            if (tntCount > 0) playExplosionSound();
+            if (rocketCount > 0) playRocketSound();
+
+            const hitCell = (c, r, delay) => {
+                if (c < 0 || c >= COLS || r < 0 || r >= ROWS - 1) return;
+                const cellKey = `${c},${r}`;
+
+                if (processedCells.has(cellKey)) {
+                    enqueueCellDestruction(c, r, delay);
+                    return;
+                }
+
+                const remoteBlk = blocks.find(b => b.col === c && b.row === r && !b.whiteFlash);
+                if (remoteBlk && isExplosiveType(remoteBlk.type)) {
+                    triggerExplosiveClusterFrom(remoteBlk, processedCells);
+                    return;
+                }
+
+                enqueueCellDestruction(c, r, delay);
+            };
+
+            if (tntCount >= 3) {
+                for (let r = 0; r < ROWS - 1; r++) {
+                    for (let c = 0; c < COLS; c++) {
+                        const dist = Math.hypot(c - cx, r - cy);
+                        hitCell(c, r, dist * 0.055);
+                    }
+                }
+                return;
+            }
+
+            if (rocketCount === 0) {
+                const radius = tntCount >= 2 ? 2 : 1;
+                for (let dr = -radius; dr <= radius; dr++) {
+                    for (let dc = -radius; dc <= radius; dc++) {
+                        const dist = Math.max(Math.abs(dc), Math.abs(dr));
+                        hitCell(cx + dc, cy + dr, dist * 0.065);
+                    }
+                }
+                return;
+            }
+
+            if (tntCount === 0) {
+                if (rocketCount === 1) {
+                    hitCell(cx, cy, 0);
+                    if (rocketHCount === 1) {
+                        for (let dist = 1; dist < COLS; dist++) {
+                            hitCell(cx - dist, cy, dist * 0.065);
+                            hitCell(cx + dist, cy, dist * 0.065);
+                        }
+                    } else {
+                        for (let dist = 1; dist < ROWS - 1; dist++) {
+                            hitCell(cx, cy - dist, dist * 0.065);
+                            hitCell(cx, cy + dist, dist * 0.065);
+                        }
+                    }
+                } else if (rocketCount === 2) {
+                    hitCell(cx, cy, 0);
+                    for (let dist = 1; dist < COLS; dist++) {
+                        hitCell(cx - dist, cy, dist * 0.065);
+                        hitCell(cx + dist, cy, dist * 0.065);
+                    }
+                    for (let dist = 1; dist < ROWS - 1; dist++) {
+                        hitCell(cx, cy - dist, dist * 0.065);
+                        hitCell(cx, cy + dist, dist * 0.065);
+                    }
+                } else {
+                    for (let dr = -1; dr <= 1; dr++) {
+                        for (let dc = -1; dc <= 1; dc++) {
+                            hitCell(cx + dc, cy + dr, 0);
+                        }
+                    }
+                    for (let dist = 2; dist < COLS; dist++) {
+                        for (let dr = -1; dr <= 1; dr++) {
+                            hitCell(cx - dist, cy + dr, dist * 0.065);
+                            hitCell(cx + dist, cy + dr, dist * 0.065);
+                        }
+                    }
+                    for (let dist = 2; dist < ROWS - 1; dist++) {
+                        for (let dc = -1; dc <= 1; dc++) {
+                            hitCell(cx + dc, cy - dist, dist * 0.065);
+                            hitCell(cx + dc, cy + dist, dist * 0.065);
+                        }
+                    }
+                }
+                return;
+            }
+
+            if (tntCount >= 2) {
+                for (let dr = -2; dr <= 2; dr++) {
+                    for (let dc = -2; dc <= 2; dc++) {
+                        const dist = Math.max(Math.abs(dc), Math.abs(dr));
+                        hitCell(cx + dc, cy + dr, dist * 0.06);
+                    }
+                }
+            }
+
+            if (rocketCount === 1) {
+                for (let dr = -1; dr <= 1; dr++) {
+                    for (let dc = -1; dc <= 1; dc++) {
+                        hitCell(cx + dc, cy + dr, 0);
+                    }
+                }
+                if (rocketHCount === 1) {
+                    for (let dist = 2; dist < COLS; dist++) {
+                        for (let dr = -1; dr <= 1; dr++) {
+                            hitCell(cx - dist, cy + dr, dist * 0.065);
+                            hitCell(cx + dist, cy + dr, dist * 0.065);
+                        }
+                    }
+                } else {
+                    for (let dist = 2; dist < ROWS - 1; dist++) {
+                        for (let dc = -1; dc <= 1; dc++) {
+                            hitCell(cx + dc, cy - dist, dist * 0.065);
+                            hitCell(cx + dc, cy + dist, dist * 0.065);
+                        }
+                    }
+                }
+            } else {
+                for (let dr = -1; dr <= 1; dr++) {
+                    for (let dc = -1; dc <= 1; dc++) {
+                        hitCell(cx + dc, cy + dr, 0);
+                    }
+                }
+                for (let dist = 2; dist < COLS; dist++) {
+                    for (let dr = -1; dr <= 1; dr++) {
+                        hitCell(cx - dist, cy + dr, dist * 0.065);
+                        hitCell(cx + dist, cy + dr, dist * 0.065);
+                    }
+                }
+                for (let dist = 2; dist < ROWS - 1; dist++) {
+                    for (let dc = -1; dc <= 1; dc++) {
+                        hitCell(cx + dc, cy - dist, dist * 0.065);
+                        hitCell(cx + dc, cy + dist, dist * 0.065);
+                    }
+                }
+            }
+        }
+
+        function enqueueCellDestruction(col, row, delay) {
+            if (destructionQueue.some(item => item.col === col && item.row === row)) return;
+            destructionQueue.push({
+                col,
+                row,
+                delay: delay,
+                whiteDuration: 0.18,
+                isWhite: false
+            });
+        }
+
+        function updateDestructionQueue(dt) {
+            let changed = false;
+            for (let i = destructionQueue.length - 1; i >= 0; i--) {
+                const item = destructionQueue[i];
+                if (item.delay > 0) {
+                    item.delay -= dt;
+                    continue;
+                }
+
+                if (!item.isWhite) {
+                    item.isWhite = true;
+                    const blk = blocks.find(b => b.col === item.col && b.row === item.row);
+                    if (blk) {
+                        blk.whiteFlash = true;
+                        blk.isDetonating = false;
+                    }
+                    continue;
+                }
+
+                item.whiteDuration -= dt;
+                if (item.whiteDuration <= 0) {
+                    const blkIndex = blocks.findIndex(b => b.col === item.col && b.row === item.row);
+                    if (blkIndex !== -1) {
+                        const blk = blocks[blkIndex];
+                        if (isCrateBlockType(blk.type)) {
+                            ballCount += blk.reward;
+                            playCrateSound();
+                        } else if (blk.type === 'ICE') {
+                            freezeTimer = 15.0;
+                            updateBuffHUD();
+                            playIceSound();
+                        } else if (blk.type === 'SLIME') {
+                            releaseSlimeStoredBallsInWaves(blk);
+                        }
+                        blocks.splice(blkIndex, 1);
+                        changed = true;
+                    }
+
+                    const bonIndex = bonuses.findIndex(b => !b.collected && b.col === item.col && b.row === item.row);
+                    if (bonIndex !== -1) {
+                        collectBonus(bonuses[bonIndex]);
+                    }
+
+                    destructionQueue.splice(i, 1);
+                }
+            }
+            if (changed) updateHUD();
+        }
+
+        function collectBonus(bon) {
+            if (bon.collected) return;
+            bon.collected = true;
+            if (bon.type === 'BALL') {
+                ballCount++;
+                updateHUD();
+                playBonusSound();
+            } else if (bon.type === 'FUSE') {
+                activateAbility('FUSE');
+            } else if (ABILITY_META[bon.type]) {
+                activateAbility(bon.type);
+            }
+        }
+
+        /**
+         * =========================================================================
+         * 7. УПРАВЛЕНИЕ ПРИЦЕЛОМ И ЗАПУСК
+         * =========================================================================
+         */
+        function getPointerGridPos(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            const gx = (clientX - rect.left) / (rect.width / COLS);
+            const gy = (clientY - rect.top) / (rect.height / ROWS);
+            return { x: gx, y: gy };
+        }
+
+        function updateAimFromPointer(clientX, clientY) {
+            if (gameState !== 'AIMING' || !isDragging) return;
+            const pos = getPointerGridPos(clientX, clientY);
+            const dx = pos.x - launchX;
+            const dy = pos.y - launchY;
+
+            if (dy < -0.18) {
+                let angle = Math.atan2(dy, dx);
+                const minAngle = -Math.PI + 0.14;
+                const maxAngle = -0.14;
+                if (angle < minAngle) angle = minAngle;
+                if (angle > maxAngle) angle = maxAngle;
+
+                aimAngle = angle;
+                isValidAim = true;
+            } else {
+                isValidAim = false;
+            }
+            draw();
+        }
+
+        function fireVolley() {
+            if (gameState !== 'AIMING' || !isValidAim) {
+                isDragging = false;
+                isValidAim = false;
+                draw();
+                return;
+            }
+
+            isDragging = false;
+            isValidAim = false;
+            gameState = 'SHOOTING';
+            volleyElapsed = 0;
+
+            shootDirX = Math.cos(aimAngle);
+            shootDirY = Math.sin(aimAngle);
+            ballsToSpawn = ballCount;
+            spawnTimer = 0;
+            nextLaunchX = null;
+            returnedCount = 0;
+            activeBalls = [];
+            slimeWaveBursts = [];
+
+            const grantTeleport = (activeAbility.type === 'TELEPORT' && activeAbility.oneShotReady);
+            if (grantTeleport) {
+                clearAbility();
+            }
+            window._currentVolleyTeleport = grantTeleport;
+
+            playTone(440, 'square', 0.05, 0.07);
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (gameState !== 'AIMING') return;
+            isDragging = true;
+            updateAimFromPointer(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (isDragging) updateAimFromPointer(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('mouseup', () => {
+            if (isDragging) fireVolley();
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (gameState !== 'AIMING') return;
+            if (e.touches.length === 1) {
+                isDragging = true;
+                updateAimFromPointer(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (isDragging && e.touches.length === 1) {
+                e.preventDefault();
+                updateAimFromPointer(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', () => {
+            if (isDragging) fireVolley();
+        });
+
+        function forceRecallBalls() {
+            ballsToSpawn = 0;
+            slimeWaveBursts = [];
+            blocks.forEach(blk => {
+                if (blk.type === 'SLIME') blk.storedBalls = [];
+            });
+            if (nextLaunchX === null) nextLaunchX = launchX;
+            activeBalls.forEach(b => {
+                if (b.state !== 'DONE') {
+                    b.y = launchY;
+                    b.state = 'COLLECTING';
+                }
+            });
+            playTone(740, 'square', 0.08, 0.08);
+        }
+
+        /**
+         * =========================================================================
+         * 8. ФИЗИКА СНАРЯДОВ, СЛИЗИ, ТУРБО-БЛОКА, РЕЗОНАТОРА И ПОРТАЛА
+         * =========================================================================
+         */
+        const BALL_SPEED = 11.5;
+        const SUBSTEPS = 6;
+        const MAGNET_PULL = 34.0;
+
+        function releaseSlimeStoredBallsInWaves(slimeBlk) {
+            if (!slimeBlk || !slimeBlk.storedBalls || slimeBlk.storedBalls.length === 0) return;
+
+            const queue = slimeBlk.storedBalls.slice();
+            slimeBlk.storedBalls = [];
+
+            const total = queue.length;
+            const waveBatchSize = total <= 12 ? Math.max(3, Math.ceil(total / 2)) : Math.min(24, Math.max(6, Math.ceil(total / 5)));
+
+            slimeWaveBursts.push({
+                cx: slimeBlk.col + 0.5,
+                cy: slimeBlk.row + 0.5,
+                queue: queue,
+                batchSize: waveBatchSize,
+                timer: 0,
+                waveIndex: 0
+            });
+
+            playSlimeBurstSound();
+        }
+
+        function updateSlimeWaveBursts(dt) {
+            for (let i = slimeWaveBursts.length - 1; i >= 0; i--) {
+                const burst = slimeWaveBursts[i];
+                burst.timer -= dt;
+                if (burst.timer <= 0) {
+                    const countToEmit = Math.min(burst.batchSize, burst.queue.length);
+                    const basePhase = burst.waveIndex * 0.48;
+
+                    for (let k = 0; k < countToEmit; k++) {
+                        const saved = burst.queue.shift();
+                        const angle = basePhase + (Math.PI * 2 * k) / countToEmit + (Math.random() - 0.5) * 0.18;
+                        const vx = Math.cos(angle) * BALL_SPEED;
+                        let vy = Math.sin(angle) * BALL_SPEED;
+                        if (Math.abs(vy) < 1.2) vy = vy >= 0 ? 1.2 : -1.2;
+
+                        activeBalls.push({
+                            x: Math.max(0.25, Math.min(COLS - 0.25, burst.cx + Math.cos(angle) * 0.42)),
+                            y: Math.max(0.25, Math.min(launchY - 0.25, burst.cy + Math.sin(angle) * 0.42)),
+                            vx: vx,
+                            vy: vy,
+                            state: 'FLYING',
+                            hasTeleport: Boolean(saved.hasTeleport),
+                            customAbility: saved.abilityType || null,
+                            lastHitBlock: null,
+                            vortexCooldown: 0.18,
+                            slimeCooldown: 0.35
+                        });
+                    }
+
+                    burst.waveIndex++;
+                    burst.timer = 0.095;
+
+                    if (burst.queue.length === 0) {
+                        slimeWaveBursts.splice(i, 1);
+                    }
+                }
+            }
+        }
+
+        function launchBallFromTurboBlock(b, turboBlk, hitSide) {
+            const cx = turboBlk.col + 0.5;
+            const cy = turboBlk.row + 0.5;
+            const turboSpeed = BALL_SPEED * 1.45;
+            const spread = (Math.random() - 0.5) * 0.35;
+
+            if (hitSide === 'LEFT') {
+                b.x = Math.min(COLS - 0.2, turboBlk.col + 1 + 0.22);
+                b.y = cy;
+                b.vx = Math.cos(spread) * turboSpeed;
+                b.vy = Math.sin(spread) * turboSpeed;
+            } else if (hitSide === 'RIGHT') {
+                b.x = Math.max(0.2, turboBlk.col - 0.22);
+                b.y = cy;
+                b.vx = -Math.cos(spread) * turboSpeed;
+                b.vy = Math.sin(spread) * turboSpeed;
+            } else if (hitSide === 'TOP') {
+                b.x = cx;
+                b.y = Math.min(launchY - 0.25, turboBlk.row + 1 + 0.22);
+                b.vx = Math.sin(spread) * turboSpeed;
+                b.vy = Math.abs(Math.cos(spread) * turboSpeed);
+            } else {
+                b.x = cx;
+                b.y = Math.max(0.2, turboBlk.row - 0.22);
+                b.vx = Math.sin(spread) * turboSpeed;
+                b.vy = -Math.abs(Math.cos(spread) * turboSpeed);
+            }
+
+            if (Math.abs(b.vy) < 1.2) {
+                b.vy = b.vy >= 0 ? 1.2 : -1.2;
+            }
+            b.lastHitBlock = turboBlk;
+            playTurboLaunchSound();
+        }
+
+        function teleportBallRandom(b) {
+            const freeCells = [];
+            for (let r = 0; r < ROWS - 2; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (!blocks.some(blk => blk.col === c && blk.row === r)) {
+                        freeCells.push({ x: c + 0.5, y: r + 0.5 });
+                    }
+                }
+            }
+            if (freeCells.length > 0) {
+                const target = freeCells[Math.floor(Math.random() * freeCells.length)];
+                b.x = target.x;
+                b.y = target.y;
+                const randAngle = (Math.random() * Math.PI * 1.6) - Math.PI * 0.8;
+                const speed = Math.hypot(b.vx, b.vy) || BALL_SPEED;
+                b.vx = Math.cos(randAngle) * speed;
+                b.vy = Math.sin(randAngle) * speed;
+                if (Math.abs(b.vy) < 1.2) b.vy = b.vy >= 0 ? 1.2 : -1.2;
+                playTeleportSound();
+            }
+        }
+
+        function teleportBallToWorstPlace(b) {
+            const worstCandidates = [];
+            for (let r = ROWS - 2; r >= 0; r--) {
+                for (let c = 0; c < COLS; c++) {
+                    if (!blocks.some(blk => blk.col === c && blk.row === r)) {
+                        worstCandidates.push({ x: c + 0.5, y: r + 0.5 });
+                    }
+                }
+                if (worstCandidates.length > 0) break;
+            }
+            if (worstCandidates.length > 0) {
+                const target = worstCandidates[Math.floor(Math.random() * worstCandidates.length)];
+                b.x = target.x;
+                b.y = target.y;
+                const downAngle = (Math.PI * 0.25) + Math.random() * (Math.PI * 0.5);
+                b.vx = Math.cos(downAngle) * BALL_SPEED;
+                b.vy = Math.abs(Math.sin(downAngle) * BALL_SPEED);
+                b.vortexCooldown = 0.25;
+                playTeleportSound();
+            }
+        }
+
+        function triggerTeleporterBlockShift(tpBlk) {
+            if (!tpBlk || tpBlk.hp <= 0 || tpBlk.whiteFlash) return;
+
+            const maxSafeRow = ROWS - 3;
+            const freeCells = [];
+            for (let r = 0; r <= maxSafeRow; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (c === tpBlk.col && r === tpBlk.row) continue;
+                    if (!isCellOccupied(c, r)) {
+                        freeCells.push({ col: c, row: r });
+                    }
+                }
+            }
+
+            if (freeCells.length === 0) return;
+
+            const normalBlocks = blocks.filter(
+                b => b.type === 'NORMAL' && !b.whiteFlash && b.row <= maxSafeRow
+            );
+            if (normalBlocks.length > 0 && Math.random() < 0.35) {
+                const swapTarget = normalBlocks[Math.floor(Math.random() * normalBlocks.length)];
+                const tmpCol = tpBlk.col;
+                const tmpRow = tpBlk.row;
+                tpBlk.col = swapTarget.col;
+                tpBlk.row = swapTarget.row;
+                swapTarget.col = tmpCol;
+                swapTarget.row = tmpRow;
+                playTeleportSound();
+                return;
+            }
+
+            const dest = freeCells[Math.floor(Math.random() * freeCells.length)];
+            tpBlk.col = dest.col;
+            tpBlk.row = dest.row;
+            playTeleportSound();
+        }
+
+        function updateVampires(dt) {
+            const vampires = blocks.filter(b => b.type === 'VAMPIRE' && !b.whiteFlash);
+            if (vampires.length === 0) return;
+
+            const drainInterval = Math.max(0.18, 1.4 / (1 + wave * 0.1));
+            for (let i = 0; i < vampires.length; i++) {
+                const vamp = vampires[i];
+                vamp.vampTimer = (vamp.vampTimer || 0) + dt;
+                if (vamp.vampTimer >= drainInterval) {
+                    vamp.vampTimer = 0;
+                    const victims = blocks.filter(b =>
+                        b !== vamp &&
+                        b.type === 'NORMAL' &&
+                        b.hp > 1 &&
+                        !b.whiteFlash
+                    );
+                    if (victims.length > 0) {
+                        const victim = victims[Math.floor(Math.random() * victims.length)];
+                        victim.hp -= 1;
+                        vamp.hp += 1;
+                    }
+                }
+            }
+        }
+
+        function updateResonatorFlashes(dt) {
+            for (let i = 0; i < blocks.length; i++) {
+                const blk = blocks[i];
+                if (blk.type === 'RESONATOR' && blk.flashTimer > 0) {
+                    blk.flashTimer = Math.max(0, blk.flashTimer - dt);
+                }
+            }
+        }
+
+        function getBallEffectiveAbility(b) {
+            return b.customAbility !== undefined ? b.customAbility : activeAbility.type;
+        }
+
+        function getDamageForAbility(abilityType) {
+            switch (abilityType) {
+                case 'POWER_2X': return 2;
+                case 'POWER_4X': return 4;
+                case 'POWER_6X': return 6;
+                case 'POWER_8X': return 8;
+                default: return 1;
+            }
+        }
+
+        function updatePhysics(dt) {
+            if (activeAbility.type && activeAbility.type !== 'TELEPORT') {
+                activeAbility.timer -= dt;
+                if (activeAbility.timer <= 0) {
+                    clearAbility();
+                } else {
+                    updateBuffHUD();
+                }
+            }
+
+            if (freezeTimer > 0) {
+                freezeTimer -= dt;
+                if (freezeTimer <= 0) freezeTimer = 0;
+                updateBuffHUD();
+            }
+
+            if (gameState === 'FUSE_SAVING') {
+                updateDestructionQueue(dt);
+                if (destructionQueue.length === 0) {
+                    wave++;
+                    if (wave > bestWave) {
+                        bestWave = wave;
+                        localStorage.setItem('arcanoid_x_best_wave', bestWave);
+                    }
+                    spawnNewRow(wave);
+                    gameState = 'AIMING';
+                    updateHUD();
+                    draw();
+                }
+                return;
+            }
+
+            if (gameState === 'POST_VOLLEY_DETONATION') {
+                updateDetonatingTnts(dt);
+                updateDestructionQueue(dt);
+                updateResonatorFlashes(dt);
+                const hasDetonatingTnt = blocks.some(b => b.type === 'TNT' && b.isDetonating);
+                if (!hasDetonatingTnt && destructionQueue.length === 0) {
+                    if (ballCount <= 0) {
+                        if (safetyFuseCount > 0) {
+                            triggerSafetyFuse('ANTIBLOCK');
+                            return;
+                        }
+                        triggerGameOver('АНТИБЛОКИ УНИЧТОЖИЛИ ВСЕ ШАРЫ');
+                        return;
+                    }
+                    if (nextLaunchX !== null) launchX = nextLaunchX;
+                    activeBalls = [];
+                    returnedCount = 0;
+                    volleyElapsed = 0;
+                    advanceWave();
+                }
+                return;
+            }
+
+            if (gameState !== 'SHOOTING') return;
+
+            volleyElapsed += dt;
+            if (volleyElapsed >= 60.0) {
+                forceRecallBalls();
+                volleyElapsed = 0;
+            }
+
+            const effDt = dt * speedMultiplier;
+            updateDetonatingTnts(dt);
+            updateDestructionQueue(dt);
+            updateVampires(effDt);
+            updateResonatorFlashes(effDt);
+            updateSlimeWaveBursts(effDt);
+
+            if (ballsToSpawn > 0) {
+                spawnTimer -= effDt;
+                if (spawnTimer <= 0) {
+                    activeBalls.push({
+                        x: launchX,
+                        y: launchY,
+                        vx: shootDirX * BALL_SPEED,
+                        vy: shootDirY * BALL_SPEED,
+                        state: 'FLYING',
+                        hasTeleport: Boolean(window._currentVolleyTeleport),
+                        lastHitBlock: null,
+                        vortexCooldown: 0,
+                        slimeCooldown: 0
+                    });
+                    ballsToSpawn--;
+                    spawnTimer = 0.065;
+                }
+            }
+
+            const rNorm = 0.165;
+            const subDt = effDt / SUBSTEPS;
+            let hudNeedsRefresh = false;
+
+            for (let step = 0; step < SUBSTEPS; step++) {
+                for (let i = 0; i < activeBalls.length; i++) {
+                    const b = activeBalls[i];
+                    if (b.state === 'DONE') continue;
+                    if (b.vortexCooldown > 0) b.vortexCooldown -= subDt;
+                    if (b.slimeCooldown > 0) b.slimeCooldown -= subDt;
+
+                    const ballAbility = getBallEffectiveAbility(b);
+                    const isMagnet = (ballAbility === 'MAGNET');
+                    const isPierce = (ballAbility === 'PIERCE');
+                    const isLoop = (ballAbility === 'LOOP');
+                    const isQuantum = (ballAbility === 'QUANTUM');
+                    const isShield = (ballAbility === 'SHIELD');
+                    const isPickaxe = (ballAbility === 'PICKAXE');
+                    const damagePerHit = getDamageForAbility(ballAbility);
+
+                    if (b.state === 'COLLECTING') {
+                        const dx = nextLaunchX - b.x;
+                        const moveStep = 18 * subDt;
+                        if (Math.abs(dx) <= moveStep) {
+                            b.x = nextLaunchX;
+                            b.y = launchY;
+                            b.state = 'DONE';
+                            returnedCount++;
+                        } else {
+                            b.x += Math.sign(dx) * moveStep;
+                            b.y = launchY;
+                        }
+                        continue;
+                    }
+
+                    // Притяжение магнита (одинаковая формула с траекторией прицела)
+                    if (isMagnet && blocks.length > 0) {
+                        let nearestBlk = null;
+                        let minDistSq = Infinity;
+                        for (let k = 0; k < blocks.length; k++) {
+                            const blk = blocks[k];
+                            if (blk.whiteFlash) continue;
+                            if (hasArmorResistance(blk.type) && !isPickaxe) continue;
+                            if ((blk.type === 'PHANTOM' || blk.type === 'ANTI_PHANTOM') && blk.isGhost) continue;
+                            const bx = blk.col + 0.5;
+                            const by = blk.row + 0.5;
+                            const dSq = (bx - b.x) * (bx - b.x) + (by - b.y) * (by - b.y);
+                            if (dSq < minDistSq) {
+                                minDistSq = dSq;
+                                nearestBlk = blk;
+                            }
+                        }
+                        if (nearestBlk && minDistSq > 0.001) {
+                            const dist = Math.sqrt(minDistSq);
+                            const ax = ((nearestBlk.col + 0.5 - b.x) / dist) * MAGNET_PULL;
+                            const ay = ((nearestBlk.row + 0.5 - b.y) / dist) * MAGNET_PULL;
+                            b.vx += ax * subDt;
+                            b.vy += ay * subDt;
+                            const curSpeed = Math.hypot(b.vx, b.vy);
+                            if (curSpeed > 0.01) {
+                                b.vx = (b.vx / curSpeed) * BALL_SPEED;
+                                b.vy = (b.vy / curSpeed) * BALL_SPEED;
+                            }
+                        }
+                    }
+
+                    // Спиральное затягивание портала (VORTEX)
+                    if (b.vortexCooldown <= 0) {
+                        const maxFieldDiag = Math.hypot(COLS, ROWS);
+                        for (let k = 0; k < blocks.length; k++) {
+                            const blk = blocks[k];
+                            if (blk.type !== 'VORTEX' || blk.whiteFlash) continue;
+                            const dx = (blk.col + 0.5) - b.x;
+                            const dy = (blk.row + 0.5) - b.y;
+                            const dist = Math.hypot(dx, dy);
+                            if (dist > 0.03) {
+                                const rx = dx / dist;
+                                const ry = dy / dist;
+                                const dir = blk.spinDir || 1;
+                                const tx = -ry * dir;
+                                const ty = rx * dir;
+                                const factor = Math.max(0.08, 1 - dist / maxFieldDiag);
+                                const spiralStrength = Math.pow(factor, 0.75);
+
+                                const radialWeight = 0.42 + 0.78 * spiralStrength;
+                                const tangentWeight = 1.18 - 0.32 * spiralStrength;
+                                const targetVx = (rx * radialWeight + tx * tangentWeight);
+                                const targetVy = (ry * radialWeight + ty * tangentWeight);
+                                const targetLen = Math.hypot(targetVx, targetVy) || 1;
+
+                                const desiredVx = (targetVx / targetLen) * BALL_SPEED;
+                                const desiredVy = (targetVy / targetLen) * BALL_SPEED;
+
+                                const steerRate = Math.min(1, (4.2 + 22.0 * spiralStrength) * subDt);
+                                b.vx += (desiredVx - b.vx) * steerRate;
+                                b.vy += (desiredVy - b.vy) * steerRate;
+
+                                const curSpd = Math.hypot(b.vx, b.vy);
+                                if (curSpd > 0.01) {
+                                    b.vx = (b.vx / curSpd) * BALL_SPEED;
+                                    b.vy = (b.vy / curSpd) * BALL_SPEED;
+                                }
+                            }
+                        }
+                    }
+
+                    b.x += b.vx * subDt;
+                    b.y += b.vy * subDt;
+
+                    // ПЕТЛЯ (LOOP): шарик всегда проходит сквозь боковые стены
+                    if (isLoop) {
+                        if (b.x < 0) {
+                            b.x += COLS;
+                            b.lastHitBlock = null;
+                        } else if (b.x > COLS) {
+                            b.x -= COLS;
+                            b.lastHitBlock = null;
+                        }
+                    } else {
+                        if (b.x - rNorm < 0) {
+                            b.x = rNorm;
+                            b.vx = Math.abs(b.vx);
+                            b.lastHitBlock = null;
+                            playTone(190, 'triangle', 0.03, 0.03);
+                        } else if (b.x + rNorm > COLS) {
+                            b.x = COLS - rNorm;
+                            b.vx = -Math.abs(b.vx);
+                            b.lastHitBlock = null;
+                            playTone(190, 'triangle', 0.03, 0.03);
+                        }
+                    }
+
+                    if (b.y - rNorm < 0) {
+                        b.y = rNorm;
+                        b.vy = Math.abs(b.vy);
+                        b.lastHitBlock = null;
+                        playTone(190, 'triangle', 0.03, 0.03);
+                    }
+
+                    for (let k = bonuses.length - 1; k >= 0; k--) {
+                        const bon = bonuses[k];
+                        if (bon.collected) continue;
+                        const dist = Math.hypot(b.x - (bon.col + 0.5), b.y - (bon.row + 0.5));
+                        if (dist < rNorm + 0.24) {
+                            collectBonus(bon);
+                        }
+                    }
+
+                    let insideLastHit = false;
+                    for (let j = blocks.length - 1; j >= 0; j--) {
+                        const blk = blocks[j];
+                        if (blk.whiteFlash) continue;
+
+                        const pad = 0.04;
+                        const minX = blk.col + pad;
+                        const maxX = blk.col + 1 - pad;
+                        const minY = blk.row + pad;
+                        const maxY = blk.row + 1 - pad;
+
+                        const closestX = Math.max(minX, Math.min(b.x, maxX));
+                        const closestY = Math.max(minY, Math.min(b.y, maxY));
+
+                        const dx = b.x - closestX;
+                        const dy = b.y - closestY;
+                        const distSq = dx * dx + dy * dy;
+
+                        if (distSq < rNorm * rNorm) {
+                            const isPhantomType = (blk.type === 'PHANTOM' || blk.type === 'ANTI_PHANTOM');
+                            const hitArmored = hasArmorResistance(blk.type);
+
+                            if (isPhantomType && blk.isGhost && !isQuantum) {
+                                continue;
+                            }
+
+                            // Слизь-накопитель: безопасно поглощает шар, не искажая returnedCount
+                            if (blk.type === 'SLIME') {
+                                if (b.slimeCooldown > 0) continue;
+                                blk.storedBalls.push({
+                                    abilityType: ballAbility,
+                                    hasTeleport: Boolean(b.hasTeleport)
+                                });
+                                playSlimeAbsorbSound(blk.storedBalls.length);
+
+                                b.state = 'DONE';
+                                break;
+                            }
+
+                            const effectivePierce = isPierce && (!hitArmored || isPickaxe);
+
+                            if (effectivePierce && b.lastHitBlock === blk) {
+                                insideLastHit = true;
+                                continue;
+                            }
+
+                            const dist = Math.sqrt(distSq);
+
+                            let hitSide = 'TOP';
+                            if (Math.abs(dx) > Math.abs(dy)) {
+                                hitSide = dx < 0 ? 'LEFT' : 'RIGHT';
+                            } else {
+                                hitSide = dy < 0 ? 'TOP' : 'BOTTOM';
+                            }
+
+                            if (isQuantum && isPhantomType && blk.isGhost) {
+                                blocks.splice(j, 1);
+                                hudNeedsRefresh = true;
+                                playTone(780, 'sine', 0.07, 0.09);
+                                continue;
+                            }
+
+                            if (blk.type === 'TURBO') {
+                                blk.hp -= damagePerHit;
+                                hudNeedsRefresh = true;
+                                if (blk.hp <= 0) {
+                                    blocks.splice(j, 1);
+                                    playTone(523.25, 'square', 0.05, 0.07);
+                                }
+                                launchBallFromTurboBlock(b, blk, hitSide);
+                                break;
+                            }
+
+                            if (!effectivePierce) {
+                                if (dist > 0.0001) {
+                                    const nx = dx / dist;
+                                    const ny = dy / dist;
+                                    b.x = closestX + nx * (rNorm + 0.002);
+                                    b.y = closestY + ny * (rNorm + 0.002);
+
+                                    const dot = b.vx * nx + b.vy * ny;
+                                    if (dot < 0) {
+                                        b.vx -= 2 * dot * nx;
+                                        b.vy -= 2 * dot * ny;
+                                    }
+                                } else {
+                                    b.vy = -b.vy;
+                                }
+
+                                if (Math.abs(b.vy) < 0.6 && !isMagnet) {
+                                    b.vy = b.vy >= 0 ? 0.6 : -0.6;
+                                }
+                            } else {
+                                b.lastHitBlock = blk;
+                                insideLastHit = true;
+                            }
+
+                            let targetBlk = blk;
+                            let targetIndex = j;
+                            let isQuantumRedirected = false;
+                            if (isQuantum && (!hitArmored || isPickaxe) && blocks.length > 0) {
+                                const validTargets = blocks.filter(t => !t.whiteFlash && !hasArmorResistance(t.type));
+                                if (validTargets.length > 0) {
+                                    targetBlk = validTargets[Math.floor(Math.random() * validTargets.length)];
+                                    targetIndex = blocks.indexOf(targetBlk);
+                                    isQuantumRedirected = true;
+                                }
+                            }
+
+                            const isTargetArmored = hasArmorResistance(targetBlk.type);
+                            const isTargetPhantom = (targetBlk.type === 'PHANTOM' || targetBlk.type === 'ANTI_PHANTOM');
+
+                            if (isQuantum && !isTargetArmored && isTargetPhantom && targetBlk.isGhost && targetIndex !== -1) {
+                                blocks.splice(targetIndex, 1);
+                                hudNeedsRefresh = true;
+                                playTone(780, 'sine', 0.07, 0.09);
+                            } else if (targetBlk.type === 'TNT') {
+                                onBallHitTnt(targetBlk);
+                            } else if (targetBlk.type === 'ROCKET_H' || targetBlk.type === 'ROCKET_V') {
+                                triggerExplosiveClusterFrom(targetBlk);
+                                hudNeedsRefresh = true;
+                            } else if (targetBlk.type === 'RESONATOR') {
+                                targetBlk.hp -= damagePerHit;
+                                const isDestroyed = targetBlk.hp <= 0.0001;
+                                if (isDestroyed && targetIndex !== -1) {
+                                    blocks.splice(targetIndex, 1);
+                                }
+                                triggerResonatorPulse(targetBlk, damagePerHit);
+                                hudNeedsRefresh = true;
+                            } else if (targetBlk.type === 'ANTIBLOCK' || targetBlk.type === 'ANTI_PHANTOM') {
+                                targetBlk.hp -= damagePerHit;
+                                hudNeedsRefresh = true;
+                                if (targetBlk.hp <= 0 && targetIndex !== -1) {
+                                    blocks.splice(targetIndex, 1);
+                                }
+
+                                if (isShield) {
+                                    playHitSound(targetBlk.hp);
+                                } else {
+                                    playAntiHitSound();
+                                    if (ballCount <= 1) {
+                                        ballCount = 0;
+                                        updateHUD();
+                                        if (safetyFuseCount > 0) {
+                                            triggerSafetyFuse('ANTIBLOCK');
+                                        } else {
+                                            triggerGameOver('ЕДИНСТВЕННЫЙ ШАР УНИЧТОЖЕН АНТИБЛОКОМ');
+                                            return;
+                                        }
+                                        break;
+                                    }
+                                    ballCount = Math.max(0, ballCount - 1);
+                                    b.state = 'DONE';
+                                    updateHUD();
+                                    if (ballCount <= 0 && ballsToSpawn === 0) {
+                                        if (safetyFuseCount > 0) {
+                                            triggerSafetyFuse('ANTIBLOCK');
+                                        } else {
+                                            triggerGameOver('АНТИБЛОКИ УНИЧТОЖИЛИ ВСЕ ШАРЫ');
+                                            return;
+                                        }
+                                    }
+                                    break;
+                                }
+                            } else if (isTargetArmored) {
+                                const resist = isPickaxe ? 1 : getBlockResistance(targetBlk.type);
+                                const effectiveDamage = isPickaxe ? damagePerHit : (1 / resist);
+                                targetBlk.hp -= effectiveDamage;
+                                hudNeedsRefresh = true;
+
+                                if (targetBlk.hp <= 0.0001 && targetIndex !== -1) {
+                                    if (isCrateBlockType(targetBlk.type)) {
+                                        ballCount += targetBlk.reward;
+                                        playCrateSound();
+                                    } else {
+                                        playTone(523.25, 'square', 0.05, 0.07);
+                                    }
+                                    blocks.splice(targetIndex, 1);
+                                } else {
+                                    if (isPickaxe) {
+                                        playHitSound(targetBlk.hp);
+                                    } else {
+                                        playArmorClangSound();
+                                    }
+                                }
+                            } else {
+                                targetBlk.hp -= damagePerHit;
+                                hudNeedsRefresh = true;
+
+                                if (targetBlk.hp <= 0 && targetIndex !== -1) {
+                                    if (targetBlk.type === 'ICE') {
+                                        freezeTimer = 15.0;
+                                        updateBuffHUD();
+                                        playIceSound();
+                                    } else if (targetBlk.type === 'SLIME') {
+                                        releaseSlimeStoredBallsInWaves(targetBlk);
+                                    } else {
+                                        playTone(523.25, 'square', 0.05, 0.07);
+                                    }
+                                    blocks.splice(targetIndex, 1);
+                                } else {
+                                    if (targetBlk.type === 'TELEPORTER' && !isQuantum && !isQuantumRedirected) {
+                                        triggerTeleporterBlockShift(targetBlk);
+                                    } else {
+                                        playHitSound(targetBlk.hp);
+                                    }
+                                }
+                            }
+
+                            if (blk.type === 'VORTEX' && b.state === 'FLYING' && b.vortexCooldown <= 0) {
+                                teleportBallToWorstPlace(b);
+                                break;
+                            }
+
+                            if (b.hasTeleport && (!hitArmored || isPickaxe) && b.state === 'FLYING') {
+                                b.hasTeleport = false;
+                                teleportBallRandom(b);
+                            }
+
+                            if (!effectivePierce) break;
+                        }
+                    }
+
+                    if ((isPierce || isQuantum) && !insideLastHit) {
+                        b.lastHitBlock = null;
+                    }
+
+                    if (b.state === 'DONE') continue;
+
+                    if (b.y >= launchY && b.vy > 0) {
+                        b.y = launchY;
+                        const clampedX = Math.max(0.35, Math.min(COLS - 0.35, b.x));
+                        if (nextLaunchX === null) {
+                            nextLaunchX = clampedX;
+                            b.x = nextLaunchX;
+                            b.state = 'DONE';
+                            returnedCount++;
+                        } else {
+                            b.state = 'COLLECTING';
+                        }
+                    }
+                }
+            }
+
+            if (hudNeedsRefresh) {
+                updateHUD();
+            }
+
+            // Когда все шары из залпа закончили полёт — выпускаем волны из всех блоков слизи
+            if (ballsToSpawn === 0 && slimeWaveBursts.length === 0 && activeBalls.every(b => b.state === 'DONE')) {
+                let triggeredAnySlime = false;
+                for (let s = blocks.length - 1; s >= 0; s--) {
+                    const blk = blocks[s];
+                    if (blk.type === 'SLIME' && blk.storedBalls && blk.storedBalls.length > 0 && !blk.whiteFlash) {
+                        blocks.splice(s, 1);
+                        releaseSlimeStoredBallsInWaves(blk);
+                        triggeredAnySlime = true;
+                    }
+                }
+                if (triggeredAnySlime) {
+                    updateHUD();
+                    return;
+                }
+
+                const hasDetonatingTnt = blocks.some(b => b.type === 'TNT' && b.isDetonating);
+                if (hasDetonatingTnt || destructionQueue.length > 0) {
+                    gameState = 'POST_VOLLEY_DETONATION';
+                    return;
+                }
+
+                if (ballCount <= 0) {
+                    if (safetyFuseCount > 0) {
+                        triggerSafetyFuse('ANTIBLOCK');
+                        return;
+                    }
+                    triggerGameOver('АНТИБЛОКИ УНИЧТОЖИЛИ ВСЕ ШАРЫ');
+                    return;
+                }
+                if (nextLaunchX !== null) launchX = nextLaunchX;
+                activeBalls = [];
+                returnedCount = 0;
+                volleyElapsed = 0;
+                advanceWave();
+            }
+        }
+
+        /**
+         * =========================================================================
+         * 9. ОТРИСОВКА СЦЕНЫ И БЛОКОВ
+         * =========================================================================
+         */
+        function draw() {
+            const width = COLS * cellW;
+            const height = ROWS * cellH;
+
+            ctx.fillStyle = '#0d0e15';
+            ctx.fillRect(0, 0, width, height);
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+            ctx.lineWidth = 1;
+            for (let c = 1; c < COLS; c++) {
+                ctx.beginPath();
+                ctx.moveTo(c * cellW, 0);
+                ctx.lineTo(c * cellW, height);
+                ctx.stroke();
+            }
+            for (let r = 1; r < ROWS; r++) {
+                ctx.beginPath();
+                ctx.moveTo(0, r * cellH);
+                ctx.lineTo(width, r * cellH);
+                ctx.stroke();
+            }
+
+            if (freezeTimer > 0) {
+                ctx.strokeStyle = '#41a6f6';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(2, 2, width - 4, height - 4);
+            } else if (safetyFuseCount > 0) {
+                ctx.strokeStyle = 'rgba(255, 225, 25, 0.35)';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(2, 2, width - 4, height - 4);
+            }
+
+            const dangerY = (ROWS - 1) * cellH;
+            ctx.strokeStyle = freezeTimer > 0 ? '#73eff7' : (safetyFuseCount > 0 ? '#ffe119' : '#b13e53');
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 6]);
+            ctx.beginPath();
+            ctx.moveTo(0, dangerY);
+            ctx.lineTo(width, dangerY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            const padX = Math.max(3, cellW * 0.06);
+            const padY = Math.max(3, cellH * 0.06);
+            const shadowOffset = Math.max(3, cellH * 0.08);
+
+            blocks.forEach(blk => {
+                const x = blk.col * cellW + padX;
+                const y = blk.row * cellH + padY;
+                const w = cellW - padX * 2;
+                const h = cellH - padY * 2 - shadowOffset * 0.5;
+
+                const isWhiteState = blk.whiteFlash || (blk.type === 'TNT' && blk.isDetonating && blk.detonationWhite);
+                if (isWhiteState) {
+                    ctx.fillStyle = '#94b0c2';
+                    drawRoundedRect(ctx, x, y + shadowOffset, w, h, 6);
+                    ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    drawRoundedRect(ctx, x, y, w, h, 6);
+                    ctx.fill();
+                    ctx.strokeStyle = '#000000';
+                    ctx.lineWidth = 2.5;
+                    drawRoundedRect(ctx, x, y, w, h, 6);
+                    ctx.stroke();
+                    return;
+                }
+
+                if (blk.type === 'TNT') {
+                    drawTntBlock(ctx, x, y, w, h, shadowOffset);
+                } else if (blk.type === 'ROCKET_H' || blk.type === 'ROCKET_V') {
+                    drawRocketBlock(ctx, x, y, w, h, shadowOffset, blk.type === 'ROCKET_H');
+                } else if (isCrateBlockType(blk.type)) {
+                    drawCrateBlock(ctx, x, y, w, h, shadowOffset, blk.hp, blk.reward, blk.type);
+                } else if (blk.type === 'ANTIBLOCK') {
+                    drawAntiBlock(ctx, x, y, w, h, shadowOffset, blk.hp);
+                } else if (blk.type === 'PHANTOM') {
+                    drawPhantomBlock(ctx, x, y, w, h, shadowOffset, blk.hp, blk.isGhost);
+                } else if (blk.type === 'ANTI_PHANTOM') {
+                    drawAntiPhantomBlock(ctx, x, y, w, h, shadowOffset, blk.hp, blk.isGhost);
+                } else if (blk.type === 'ICE') {
+                    drawIceBlock(ctx, x, y, w, h, shadowOffset, blk.hp);
+                } else if (blk.type === 'SLIME') {
+                    drawSlimeBlock(ctx, x, y, w, h, shadowOffset, blk.storedBalls.length);
+                } else if (blk.type === 'TURBO') {
+                    drawTurboBlock(ctx, x, y, w, h, shadowOffset, blk.hp);
+                } else if (blk.type === 'RESONATOR') {
+                    drawResonatorBlock(ctx, x, y, w, h, shadowOffset, blk.hp, blk.flashTimer || 0);
+                } else if (blk.type === 'VAMPIRE') {
+                    drawVampireBlock(ctx, x, y, w, h, shadowOffset, blk.hp);
+                } else if (blk.type === 'VORTEX') {
+                    drawVortexBlock(ctx, x, y, w, h, shadowOffset, blk.hp);
+                } else if (blk.type === 'TELEPORTER') {
+                    drawTeleporterBlock(ctx, x, y, w, h, shadowOffset, blk.hp);
+                } else if (isArmorBlockType(blk.type)) {
+                    drawArmorBlock(ctx, x, y, w, h, shadowOffset, blk.hp, blk.type);
+                } else {
+                    drawNormalBlock(ctx, x, y, w, h, shadowOffset, blk.hp);
+                }
+            });
+
+            destructionQueue.forEach(item => {
+                if (!item.isWhite) return;
+                const hasBlock = blocks.some(b => b.col === item.col && b.row === item.row);
+                if (!hasBlock) {
+                    const x = item.col * cellW + padX;
+                    const y = item.row * cellH + padY;
+                    const w = cellW - padX * 2;
+                    const h = cellH - padY * 2 - shadowOffset * 0.5;
+                    ctx.fillStyle = '#ffffff';
+                    drawRoundedRect(ctx, x, y, w, h, 6);
+                    ctx.fill();
+                }
+            });
+
+            bonuses.forEach(bon => {
+                if (bon.collected) return;
+                const cx = (bon.col + 0.5) * cellW;
+                const cy = (bon.row + 0.5) * cellH;
+                const r = Math.min(cellW, cellH) * 0.27;
+                drawOctagonBonus(ctx, cx, cy, r, bon.type);
+            });
+
+            if (gameState === 'AIMING' && isDragging && isValidAim) {
+                drawAimLine();
+            }
+
+            const ballFill = getActiveBallColor();
+
+            activeBalls.forEach(b => {
+                if (b.state === 'DONE') return;
+                const bx = b.x * cellW;
+                const by = b.y * cellH;
+                const specificColor = b.customAbility !== undefined
+                    ? getBallColorByAbility(b.customAbility)
+                    : ballFill;
+                const fill = b.hasTeleport ? '#42d4f4' : specificColor;
+                drawOctagonBall(ctx, bx, by, ballRadius, fill);
+            });
+
+            const ly = launchY * cellH;
+            if (gameState === 'AIMING' || ballsToSpawn > 0) {
+                const lx = launchX * cellW;
+                drawLauncherDot(lx, ly, gameState === 'AIMING' ? ballCount : ballsToSpawn, ballFill);
+            } else if ((gameState === 'SHOOTING' || gameState === 'POST_VOLLEY_DETONATION') && nextLaunchX !== null && returnedCount > 0) {
+                const nlx = nextLaunchX * cellW;
+                drawLauncherDot(nlx, ly, returnedCount, ballFill);
+            }
+        }
+
+        function traceOctagon(context, cx, cy, r) {
+            context.beginPath();
+            for (let i = 0; i < 8; i++) {
+                const angle = (Math.PI / 4) * i + Math.PI / 8;
+                const px = cx + r * Math.cos(angle);
+                const py = cy + r * Math.sin(angle);
+                if (i === 0) context.moveTo(px, py);
+                else context.lineTo(px, py);
+            }
+            context.closePath();
+        }
+
+        function drawOctagonBall(context, x, y, r, fill) {
+            context.fillStyle = '#000000';
+            traceOctagon(context, x, y, r + 2);
+            context.fill();
+
+            context.fillStyle = fill;
+            traceOctagon(context, x, y, r);
+            context.fill();
+        }
+
+        function drawOctagonBonus(context, cx, cy, r, type) {
+            let stroke = '#38b764';
+            let fill = '#121218';
+            let textColor = '#a7f070';
+            let label = '+1';
+
+            if (type === 'FUSE') { stroke = '#ffe119'; fill = '#4d3b00'; textColor = '#ffe119'; label = 'ПР'; }
+            else if (type === 'PICKAXE') { stroke = '#adb5bd'; fill = '#343a40'; textColor = '#f8f9fa'; label = 'КР'; }
+            else if (type === 'POWER_2X') { stroke = '#ff9f1c'; fill = '#5c2d08'; textColor = '#ffe119'; label = '2X'; }
+            else if (type === 'POWER_4X') { stroke = '#ff9f1c'; fill = '#73370a'; textColor = '#ffe119'; label = '4X'; }
+            else if (type === 'POWER_6X') { stroke = '#ff9f1c'; fill = '#8c4311'; textColor = '#ffe119'; label = '6X'; }
+            else if (type === 'POWER_8X') { stroke = '#ff9f1c'; fill = '#a64f14'; textColor = '#ffffff'; label = '8X'; }
+            else if (type === 'MAGNET') { stroke = '#c77dff'; fill = '#491d49'; textColor = '#ffffff'; label = 'U'; }
+            else if (type === 'PIERCE') { stroke = '#00e436'; fill = '#004d2e'; textColor = '#ffffff'; label = '>>'; }
+            else if (type === 'TELEPORT') { stroke = '#42d4f4'; fill = '#144045'; textColor = '#ffffff'; label = 'TP'; }
+            else if (type === 'LOOP') { stroke = '#f032e6'; fill = '#5d1459'; textColor = '#ffffff'; label = '<>'; }
+            else if (type === 'QUANTUM') { stroke = '#7366ff'; fill = '#29366f'; textColor = '#ffffff'; label = 'Q'; }
+            else if (type === 'SHIELD') { stroke = '#e0e6ed'; fill = '#333c57'; textColor = '#ffffff'; label = 'SH'; }
+
+            context.fillStyle = fill;
+            traceOctagon(context, cx, cy, r);
+            context.fill();
+
+            context.strokeStyle = stroke;
+            context.lineWidth = 2.5;
+            traceOctagon(context, cx, cy, r);
+            context.stroke();
+
+            context.fillStyle = textColor;
+            context.font = `${Math.max(7, Math.floor(r * 0.72))}px "Press Start 2P", monospace`;
+            context.textAlign = 'center';
+            context.textBaseline = 'middle';
+            context.fillText(label, cx + 0.5, cy + 1);
+        }
+
+        function drawNormalBlock(ctx, x, y, w, h, shadowOffset, hp) {
+            const colors = getColorForHP(hp);
+            ctx.fillStyle = colors.shadow;
+            drawRoundedRect(ctx, x, y + shadowOffset, w, h, 6);
+            ctx.fill();
+
+            ctx.fillStyle = colors.bg;
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.fill();
+
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2.5;
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.stroke();
+
+            drawBlockText(ctx, x, y, w, h, formatNumber(hp), colors.text);
+        }
+
+        function drawResonatorBlock(ctx, x, y, w, h, shadowOffset, hp, flashTimer) {
+            ctx.fillStyle = '#5c4300';
+            drawRoundedRect(ctx, x, y + shadowOffset, w, h, 6);
+            ctx.fill();
+
+            ctx.fillStyle = '#181820';
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.fill();
+
+            if (flashTimer > 0) {
+                const intensity = Math.min(1, flashTimer / 0.18);
+                ctx.fillStyle = `rgba(255, 225, 25, ${0.42 * intensity})`;
+                drawRoundedRect(ctx, x, y, w, h, 6);
+                ctx.fill();
+            }
+
+            ctx.strokeStyle = '#ffe119';
+            ctx.lineWidth = 2;
+            drawRoundedRect(ctx, x + 3, y + 3, w - 6, h - 6, 4);
+            ctx.stroke();
+
+            ctx.fillStyle = '#f4b41b';
+            ctx.fillRect(x + 3, y + 3, 4, 4);
+            ctx.fillRect(x + w - 7, y + 3, 4, 4);
+            ctx.fillRect(x + 3, y + h - 7, 4, 4);
+            ctx.fillRect(x + w - 7, y + h - 7, 4, 4);
+
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2.5;
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.stroke();
+
+            drawBlockText(ctx, x, y, w, h, formatNumber(hp), '#ffe119');
+        }
+
+        function drawSlimeBlock(ctx, x, y, w, h, shadowOffset, storedCount) {
+            ctx.fillStyle = '#006b24';
+            drawRoundedRect(ctx, x, y + shadowOffset, w, h, 6);
+            ctx.fill();
+
+            ctx.fillStyle = '#00e639';
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.fill();
+
+            ctx.fillStyle = '#baffc9';
+            ctx.fillRect(x + 5, y + 4, Math.max(6, w * 0.34), 3);
+            ctx.fillRect(x + 5, y + 8, 3, Math.max(4, h * 0.22));
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x + 6, y + 5, 4, 2);
+
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2.5;
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.stroke();
+
+            const displayStr = storedCount > 0 ? `+${formatNumber(storedCount)}` : '0';
+            drawBlockText(ctx, x, y, w, h, displayStr, '#ffffff');
+        }
+
+        function drawTurboBlock(ctx, x, y, w, h, shadowOffset, hp) {
+            ctx.fillStyle = '#7a2e00';
+            drawRoundedRect(ctx, x, y + shadowOffset, w, h, 6);
+            ctx.fill();
+
+            ctx.fillStyle = '#ff6d00';
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.fill();
+
+            ctx.strokeStyle = '#ffe119';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x + 3.5, y + 3.5, w - 7, h - 7);
+
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2.5;
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.stroke();
+
+            drawBlockText(ctx, x, y, w, h, formatNumber(hp), '#fffac8');
+        }
+
+        function drawArmorBlock(ctx, x, y, w, h, shadowOffset, hp, type) {
+            let shadow = '#2b303a';
+            let bg = '#6c757d';
+            let inner = '#adb5bd';
+            let textColor = '#ffffff';
+
+            if (type === 'ARMOR_GOLD') {
+                shadow = '#7a4900';
+                bg = '#d98a00';
+                inner = '#ffe066';
+                textColor = '#121218';
+            } else if (type === 'ARMOR_DIAMOND') {
+                shadow = '#0b5375';
+                bg = '#19a7ce';
+                inner = '#baf3ff';
+                textColor = '#0d0e15';
+            }
+
+            ctx.fillStyle = shadow;
+            drawRoundedRect(ctx, x, y + shadowOffset, w, h, 6);
+            ctx.fill();
+
+            ctx.fillStyle = bg;
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.fill();
+
+            ctx.strokeStyle = inner;
+            ctx.lineWidth = 2.5;
+            drawRoundedRect(ctx, x + 3, y + 3, w - 6, h - 6, 4);
+            ctx.stroke();
+
+            ctx.fillStyle = inner;
+            const rivet = 2.5;
+            ctx.fillRect(x + 4, y + 4, rivet, rivet);
+            ctx.fillRect(x + w - 4 - rivet, y + 4, rivet, rivet);
+            ctx.fillRect(x + 4, y + h - 4 - rivet, rivet, rivet);
+            ctx.fillRect(x + w - 4 - rivet, y + h - 4 - rivet, rivet, rivet);
+
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2.5;
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.stroke();
+
+            drawBlockText(ctx, x, y, w, h, formatNumber(hp), textColor);
+        }
+
+        function drawTeleporterBlock(ctx, x, y, w, h, shadowOffset, hp) {
+            ctx.fillStyle = '#240046';
+            drawRoundedRect(ctx, x, y + shadowOffset, w, h, 6);
+            ctx.fill();
+
+            ctx.fillStyle = '#0d0d14';
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.fill();
+
+            ctx.strokeStyle = '#9d4edd';
+            ctx.lineWidth = 2;
+            drawRoundedRect(ctx, x + 3, y + 3, w - 6, h - 6, 4);
+            ctx.stroke();
+
+            ctx.fillStyle = '#c77dff';
+            ctx.fillRect(x + 3, y + h / 2 - 1.5, 4, 3);
+            ctx.fillRect(x + w - 7, y + h / 2 - 1.5, 4, 3);
+
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2.5;
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.stroke();
+
+            drawBlockText(ctx, x, y, w, h, formatNumber(hp), '#e0aaff');
+        }
+
+        function drawAntiBlock(ctx, x, y, w, h, shadowOffset, hp) {
+            ctx.fillStyle = '#400000';
+            drawRoundedRect(ctx, x, y + shadowOffset, w, h, 6);
+            ctx.fill();
+
+            ctx.fillStyle = '#181822';
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.fill();
+
+            ctx.strokeStyle = '#e71d36';
+            ctx.lineWidth = 2.5;
+            drawRoundedRect(ctx, x + 2.5, y + 2.5, w - 5, h - 5, 4);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2.5;
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.stroke();
+
+            drawBlockText(ctx, x, y, w, h, `-${formatNumber(hp)}`, '#ff595e');
+        }
+
+        function drawPhantomBlock(ctx, x, y, w, h, shadowOffset, hp, isGhost) {
+            ctx.save();
+            ctx.globalAlpha = isGhost ? 0.35 : 1.0;
+
+            ctx.fillStyle = '#3a3a42';
+            drawRoundedRect(ctx, x, y + shadowOffset, w, h, 6);
+            ctx.fill();
+
+            ctx.fillStyle = '#8c8c96';
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.fill();
+
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2.5;
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.stroke();
+
+            drawBlockText(ctx, x, y, w, h, formatNumber(hp), '#121218');
+            ctx.restore();
+        }
+
+        function drawAntiPhantomBlock(ctx, x, y, w, h, shadowOffset, hp, isGhost) {
+            ctx.save();
+            ctx.globalAlpha = isGhost ? 0.35 : 0.92;
+
+            ctx.fillStyle = '#400000';
+            drawRoundedRect(ctx, x, y + shadowOffset, w, h, 6);
+            ctx.fill();
+
+            ctx.fillStyle = '#181822';
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.fill();
+
+            ctx.strokeStyle = '#e71d36';
+            ctx.lineWidth = 2.5;
+            drawRoundedRect(ctx, x + 2.5, y + 2.5, w - 5, h - 5, 4);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2.5;
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.stroke();
+
+            drawBlockText(ctx, x, y, w, h, `-${formatNumber(hp)}`, '#ff595e');
+            ctx.restore();
+        }
+
+        function drawIceBlock(ctx, x, y, w, h, shadowOffset, hp) {
+            ctx.fillStyle = '#1d4ed8';
+            drawRoundedRect(ctx, x, y + shadowOffset, w, h, 6);
+            ctx.fill();
+
+            ctx.fillStyle = '#73eff7';
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.fill();
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(x + 3.5, y + 3.5, w - 7, h - 7);
+
+            const cx = x + w / 2;
+            const cy = y + h / 2;
+            const r = Math.min(w, h) * 0.33;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(cx - r, cy);
+            ctx.lineTo(cx + r, cy);
+            ctx.moveTo(cx, cy - r);
+            ctx.lineTo(cx, cy + r);
+            const d = r * 0.7;
+            ctx.moveTo(cx - d, cy - d);
+            ctx.lineTo(cx + d, cy + d);
+            ctx.moveTo(cx - d, cy + d);
+            ctx.lineTo(cx + d, cy - d);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2.5;
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.stroke();
+
+            drawBlockText(ctx, x, y, w, h, formatNumber(hp), '#0d0e15');
+        }
+
+        function drawVampireBlock(ctx, x, y, w, h, shadowOffset, hp) {
+            ctx.fillStyle = '#8a7f8d';
+            drawRoundedRect(ctx, x, y + shadowOffset, w, h, 6);
+            ctx.fill();
+
+            ctx.fillStyle = '#e8dce5';
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.fill();
+
+            ctx.strokeStyle = '#800020';
+            ctx.lineWidth = 2;
+            drawRoundedRect(ctx, x + 2, y + 2, w - 4, h - 4, 4);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2.5;
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.stroke();
+
+            drawBlockText(ctx, x, y, w, h, formatNumber(hp), '#d90429');
+        }
+
+        function drawVortexBlock(ctx, x, y, w, h, shadowOffset, hp) {
+            ctx.fillStyle = '#2d112d';
+            drawRoundedRect(ctx, x, y + shadowOffset, w, h, 6);
+            ctx.fill();
+
+            ctx.fillStyle = '#19142a';
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.fill();
+
+            ctx.strokeStyle = '#9d4edd';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            let left = x + 5;
+            let top = y + 5;
+            let right = x + w - 5;
+            let bottom = y + h - 5;
+            const step = 4.5;
+            ctx.moveTo(left, top);
+            while (right - left > 4 && bottom - top > 4) {
+                ctx.lineTo(right, top);
+                ctx.lineTo(right, bottom);
+                left += step;
+                ctx.lineTo(left, bottom);
+                top += step;
+                if (bottom - top <= 4) break;
+                ctx.lineTo(left, top);
+                right -= step;
+                bottom -= step;
+            }
+            ctx.stroke();
+
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2.5;
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.stroke();
+
+            drawBlockText(ctx, x, y, w, h, formatNumber(hp), '#f4f4f4');
+        }
+
+        function drawBlockText(ctx, x, y, w, h, str, color) {
+            const fontSize = str.length >= 4
+                ? Math.floor(Math.min(w, h) * 0.25)
+                : (str.length === 3 ? Math.floor(Math.min(w, h) * 0.31) : Math.floor(Math.min(w, h) * 0.40));
+
+            ctx.font = `${fontSize}px "Press Start 2P", monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            ctx.fillStyle = '#000000';
+            ctx.fillText(str, x + w / 2 + 1.5, y + h / 2 + 2.5);
+
+            ctx.fillStyle = color;
+            ctx.fillText(str, x + w / 2, y + h / 2 + 1);
+        }
+
+        function drawTntBlock(ctx, x, y, w, h, shadowOffset) {
+            ctx.fillStyle = '#5d275d';
+            drawRoundedRect(ctx, x, y + shadowOffset, w, h, 6);
+            ctx.fill();
+
+            ctx.fillStyle = '#e71d36';
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.fill();
+
+            const bandH = h * 0.42;
+            const bandY = y + (h - bandH) / 2;
+            ctx.fillStyle = '#f4f4f4';
+            ctx.fillRect(x + 2, bandY, w - 4, bandH);
+
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(x + 2, bandY, w - 4, 2);
+            ctx.fillRect(x + 2, bandY + bandH - 2, w - 4, 2);
+
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2.5;
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.stroke();
+
+            const fontSize = Math.max(8, Math.floor(Math.min(w, h) * 0.28));
+            ctx.font = `${fontSize}px "Press Start 2P", monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#000000';
+            ctx.fillText('TNT', x + w / 2 + 1, y + h / 2 + 1);
+        }
+
+        function drawRocketBlock(ctx, x, y, w, h, shadowOffset, isHorizontal) {
+            ctx.fillStyle = '#257179';
+            drawRoundedRect(ctx, x, y + shadowOffset, w, h, 6);
+            ctx.fill();
+
+            ctx.fillStyle = '#333c57';
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.fill();
+
+            const sprite = [
+                '00000000000',
+                '0R0000000R0',
+                'RR0YYYYY0RR',
+                'RYYYYWYYYYR',
+                'RR0YYYYY0RR',
+                '0R0000000R0',
+                '00000000000'
+            ];
+
+            const cols = isHorizontal ? 11 : 7;
+            const rows = isHorizontal ? 7 : 11;
+            const pxW = (w * 0.84) / cols;
+            const pxH = (h * 0.84) / rows;
+            const pxSize = Math.max(2, Math.floor(Math.min(pxW, pxH)));
+            const startX = Math.floor(x + (w - cols * pxSize) / 2);
+            const startY = Math.floor(y + (h - rows * pxSize) / 2);
+
+            for (let r = 0; r < 7; r++) {
+                for (let c = 0; c < 11; c++) {
+                    const ch = sprite[r][c];
+                    if (ch === '0') continue;
+                    if (ch === 'R') ctx.fillStyle = '#e71d36';
+                    else if (ch === 'Y') ctx.fillStyle = '#f4b41b';
+                    else if (ch === 'W') ctx.fillStyle = '#ffffff';
+
+                    const drawC = isHorizontal ? c : r;
+                    const drawR = isHorizontal ? r : c;
+                    ctx.fillRect(
+                        startX + drawC * pxSize,
+                        startY + drawR * pxSize,
+                        pxSize,
+                        pxSize
+                    );
+                }
+            }
+        }
+
+        function drawCrateBlock(ctx, x, y, w, h, shadowOffset, hp, reward, crateType = 'CRATE') {
+            let shadow = '#4f310f';
+            let bg = '#9a6324';
+            let inner = '#ffcd75';
+            let rewardColor = '#a7f070';
+
+            if (crateType === 'IRON_CRATE') {
+                shadow = '#333c57';
+                bg = '#566c86';
+                inner = '#d8e2eb';
+                rewardColor = '#73eff7';
+            } else if (crateType === 'GOLD_CRATE') {
+                shadow = '#995903';
+                bg = '#f4b41b';
+                inner = '#fffac8';
+                rewardColor = '#00e436';
+            } else if (crateType === 'DIAMOND_CRATE') {
+                shadow = '#0b5375';
+                bg = '#29adff';
+                inner = '#e0fbfc';
+                rewardColor = '#ffe119';
+            }
+
+            ctx.fillStyle = shadow;
+            drawRoundedRect(ctx, x, y + shadowOffset, w, h, 6);
+            ctx.fill();
+
+            ctx.fillStyle = bg;
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.fill();
+
+            ctx.strokeStyle = inner;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x + 5, y + 5, w - 10, h - 10);
+
+            ctx.beginPath();
+            ctx.moveTo(x + 5, y + 5);
+            ctx.lineTo(x + w - 5, y + h - 5);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2.5;
+            drawRoundedRect(ctx, x, y, w, h, 6);
+            ctx.stroke();
+
+            const smallFont = Math.max(7, Math.floor(Math.min(w, h) * 0.22));
+            ctx.font = `${smallFont}px "Press Start 2P", monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            ctx.fillStyle = '#000000';
+            ctx.fillText(`+${formatNumber(reward)}`, x + w / 2 + 1, y + h * 0.34 + 1);
+            ctx.fillStyle = rewardColor;
+            ctx.fillText(`+${formatNumber(reward)}`, x + w / 2, y + h * 0.34);
+
+            ctx.fillStyle = '#000000';
+            ctx.fillText(`${formatNumber(hp)}`, x + w / 2 + 1, y + h * 0.72 + 1);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(`${formatNumber(hp)}`, x + w / 2, y + h * 0.72);
+        }
+
+        function drawLauncherDot(x, y, count, color = '#f4b41b') {
+            const fill = color === '#ffffff' ? '#f4b41b' : color;
+            drawOctagonBall(ctx, x, y, ballRadius, fill);
+
+            if (count > 0) {
+                ctx.font = `${Math.max(9, Math.floor(cellW * 0.2))}px "Press Start 2P", monospace`;
+                ctx.fillStyle = '#f4b41b';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText(`x${formatNumber(count)}`, x, y - ballRadius - 5);
+            }
+        }
+
+        function drawAimLine() {
+            const aimColor = getActiveBallColor() === '#ffffff' ? '#f4b41b' : getActiveBallColor();
+            ctx.fillStyle = aimColor;
+
+            if (activeAbility.type === 'MAGNET') {
+                let simX = launchX;
+                let simY = launchY;
+                let simVx = Math.cos(aimAngle) * BALL_SPEED;
+                let simVy = Math.sin(aimAngle) * BALL_SPEED;
+                const rNorm = 0.165;
+                const simDt = 0.005;
+                let distAccum = 0;
+                const dotSpacing = 0.24;
+
+                for (let step = 0; step < 320; step++) {
+                    let nearestBlk = null;
+                    let minDistSq = Infinity;
+                    for (let k = 0; k < blocks.length; k++) {
+                        const blk = blocks[k];
+                        if (blk.whiteFlash) continue;
+                        if (hasArmorResistance(blk.type)) continue;
+                        if ((blk.type === 'PHANTOM' || blk.type === 'ANTI_PHANTOM') && blk.isGhost) continue;
+                        const bx = blk.col + 0.5;
+                        const by = blk.row + 0.5;
+                        const dSq = (bx - simX) * (bx - simX) + (by - simY) * (by - simY);
+                        if (dSq < minDistSq) {
+                            minDistSq = dSq;
+                            nearestBlk = blk;
+                        }
+                    }
+                    if (nearestBlk && minDistSq > 0.001) {
+                        const dist = Math.sqrt(minDistSq);
+                        const ax = ((nearestBlk.col + 0.5 - simX) / dist) * MAGNET_PULL;
+                        const ay = ((nearestBlk.row + 0.5 - simY) / dist) * MAGNET_PULL;
+                        simVx += ax * simDt;
+                        simVy += ay * simDt;
+                        const spd = Math.hypot(simVx, simVy);
+                        if (spd > 0.01) {
+                            simVx = (simVx / spd) * BALL_SPEED;
+                            simVy = (simVy / spd) * BALL_SPEED;
+                        }
+                    }
+
+                    const prevX = simX;
+                    const prevY = simY;
+                    simX += simVx * simDt;
+                    simY += simVy * simDt;
+
+                    if (simX - rNorm < 0) {
+                        simX = rNorm;
+                        simVx = Math.abs(simVx);
+                    } else if (simX + rNorm > COLS) {
+                        simX = COLS - rNorm;
+                        simVx = -Math.abs(simVx);
+                    }
+                    if (simY - rNorm < 0 || simY > launchY + 0.1) break;
+
+                    let hitBlock = false;
+                    for (let j = 0; j < blocks.length; j++) {
+                        const blk = blocks[j];
+                        if ((blk.type === 'PHANTOM' || blk.type === 'ANTI_PHANTOM') && blk.isGhost) continue;
+                        const cx = Math.max(blk.col + 0.04, Math.min(simX, blk.col + 0.96));
+                        const cy = Math.max(blk.row + 0.04, Math.min(simY, blk.row + 0.96));
+                        if ((simX - cx) * (simX - cx) + (simY - cy) * (simY - cy) < rNorm * rNorm) {
+                            hitBlock = true;
+                            break;
+                        }
+                    }
+
+                    distAccum += Math.hypot(simX - prevX, simY - prevY);
+                    if (distAccum >= dotSpacing) {
+                        distAccum = 0;
+                        ctx.fillRect(simX * cellW - 2.5, simY * cellH - 2.5, 5, 5);
+                    }
+                    if (hitBlock) break;
+                }
+                return;
+            }
+
+            const startX = launchX * cellW;
+            const startY = launchY * cellH;
+            const dx = Math.cos(aimAngle);
+            const dy = Math.sin(aimAngle);
+
+            const maxDist = Math.max(canvas.width, canvas.height) * 0.75;
+            const stepLen = 12;
+            let curX = startX;
+            let curY = startY;
+            let dirX = dx;
+            let dirY = dy;
+            const width = COLS * cellW;
+            const isLoop = (activeAbility.type === 'LOOP');
+
+            for (let d = stepLen; d < maxDist; d += stepLen) {
+                curX += dirX * stepLen;
+                curY += dirY * stepLen;
+
+                if (isLoop) {
+                    if (curX < 0) curX += width;
+                    else if (curX > width) curX -= width;
+                } else {
+                    if (curX < ballRadius) {
+                        curX = ballRadius + (ballRadius - curX);
+                        dirX = -dirX;
+                    } else if (curX > width - ballRadius) {
+                        curX = (width - ballRadius) - (curX - (width - ballRadius));
+                        dirX = -dirX;
+                    }
+                }
+
+                if (curY < ballRadius) break;
+
+                ctx.fillRect(curX - 2.5, curY - 2.5, 5, 5);
+            }
+        }
+
+        function drawRoundedRect(context, x, y, width, height, radius) {
+            context.beginPath();
+            context.moveTo(x + radius, y);
+            context.lineTo(x + width - radius, y);
+            context.quadraticCurveTo(x + width, y, x + width, y + radius);
+            context.lineTo(x + width, y + height - radius);
+            context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+            context.lineTo(x + radius, y + height);
+            context.quadraticCurveTo(x, y + height, x, y + height - radius);
+            context.lineTo(x, y + radius);
+            context.quadraticCurveTo(x, y, x + radius, y);
+            context.closePath();
+        }
+
+        /**
+         * =========================================================================
+         * 10. ГЛАВНЫЙ ЦИКЛ И ОБРАБОТЧИКИ ИНТЕРФЕЙСА
+         * =========================================================================
+         */
+        let lastTimestamp = 0;
+        function gameLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+            lastTimestamp = timestamp;
+
+            updatePhysics(dt);
+            const hasDetonatingTnt = blocks.some(b => b.type === 'TNT' && b.isDetonating);
+            const hasResonatorFlash = blocks.some(b => b.type === 'RESONATOR' && b.flashTimer > 0);
+            if (
+                gameState === 'SHOOTING' ||
+                gameState === 'FUSE_SAVING' ||
+                gameState === 'POST_VOLLEY_DETONATION' ||
+                hasDetonatingTnt ||
+                hasResonatorFlash ||
+                slimeWaveBursts.length > 0 ||
+                destructionQueue.length > 0 ||
+                activeAbility.type !== null ||
+                freezeTimer > 0
+            ) {
+                draw();
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        document.getElementById('btn-restart').addEventListener('click', () => {
+            playTone(330, 'square', 0.07, 0.08);
+            startNewGame();
+        });
+
+        document.getElementById('btn-modal-restart').addEventListener('click', () => {
+            playTone(440, 'square', 0.07, 0.08);
+            startNewGame();
+        });
+
+        document.getElementById('btn-speed').addEventListener('click', () => {
+            if (speedMultiplier === 1) speedMultiplier = 2;
+            else if (speedMultiplier === 2) speedMultiplier = 4;
+            else speedMultiplier = 1;
+            updateSpeedButton();
+            playTone(440 + speedMultiplier * 80, 'square', 0.05, 0.07);
+        });
+
+        document.getElementById('btn-sound').addEventListener('click', (e) => {
+            soundEnabled = !soundEnabled;
+            e.target.textContent = soundEnabled ? 'ЗВУК: ВКЛ' : 'ЗВУК: ВЫКЛ';
+            if (soundEnabled) playTone(523.25, 'square', 0.07, 0.08);
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = () => {
+            resizeCanvas();
+            startNewGame();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
